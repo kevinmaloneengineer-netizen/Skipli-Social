@@ -1,0 +1,126 @@
+import type {
+  AccountInsights,
+  AppNotification,
+  Campaign,
+  CampaignInput,
+  CaptionRequest,
+  CaptionTemplate,
+  ConnectCandidate,
+  ID,
+  MediaAsset,
+  MediaFolder,
+  MediaQuery,
+  Platform,
+  Post,
+  PostComment,
+  PostInput,
+  PostQuery,
+  SaveIntent,
+  Session,
+  Settings,
+  SocialAccount,
+  TemplateCategory,
+  TemplateQuery,
+  User,
+} from './types'
+
+/**
+ * The single contract between screens and data.
+ * Screens never import an implementation — they use hooks in src/api/hooks,
+ * which call whichever SocialApi is registered in src/api/index.ts.
+ * Swapping the localStorage mock for the real backend = writing a new class
+ * that implements this interface.
+ */
+export interface SocialApi {
+  session: {
+    get(): Promise<Session>
+    listUsers(): Promise<User[]>
+    /** Demo helper — lets the mock switch between owner and staff. */
+    switchUser(userId: ID): Promise<Session>
+  }
+
+  accounts: {
+    list(): Promise<SocialAccount[]>
+    /** Runs the platform sign-in (OAuth) and returns the pages/profiles/locations the user manages. */
+    authorize(platform: Platform): Promise<ConnectCandidate[]>
+    /** Adds the chosen pages/profiles as channels. */
+    connect(platform: Platform, candidateIds: ID[]): Promise<SocialAccount[]>
+    reconnect(accountId: ID): Promise<SocialAccount>
+    disconnect(accountId: ID): Promise<void>
+  }
+
+  posts: {
+    list(query?: PostQuery): Promise<Post[]>
+    get(id: ID): Promise<Post>
+    /** Creates a post. intent decides the resulting status (draft / awaiting approval / scheduled / published). */
+    create(input: PostInput, intent: SaveIntent): Promise<Post>
+    update(id: ID, input: PostInput, intent: SaveIntent): Promise<Post>
+    remove(id: ID): Promise<void>
+    duplicate(id: ID): Promise<Post>
+    approve(id: ID, note?: string): Promise<Post>
+    requestChanges(id: ID, note: string): Promise<Post>
+    retry(id: ID): Promise<Post>
+    setPaused(id: ID, paused: boolean): Promise<Post>
+    cancel(id: ID): Promise<Post>
+  }
+
+  campaigns: {
+    list(): Promise<Campaign[]>
+    create(input: CampaignInput): Promise<Campaign>
+    update(id: ID, input: CampaignInput): Promise<Campaign>
+    remove(id: ID): Promise<void>
+  }
+
+  media: {
+    list(query?: MediaQuery): Promise<MediaAsset[]>
+    upload(file: File, folderId: ID | null): Promise<MediaAsset>
+    update(id: ID, patch: Partial<Pick<MediaAsset, 'name' | 'folderId' | 'tags' | 'archived'>>): Promise<MediaAsset>
+    remove(id: ID): Promise<void>
+    listFolders(): Promise<MediaFolder[]>
+    saveFolder(folder: { id?: ID; name: string }): Promise<MediaFolder>
+    removeFolder(id: ID): Promise<void>
+    listTags(): Promise<string[]>
+  }
+
+  templates: {
+    list(query?: TemplateQuery): Promise<CaptionTemplate[]>
+    save(template: { id?: ID; name: string; caption: string; categoryId: ID | null }): Promise<CaptionTemplate>
+    setArchived(id: ID, archived: boolean): Promise<CaptionTemplate>
+    remove(id: ID): Promise<void>
+    listCategories(): Promise<TemplateCategory[]>
+    saveCategory(category: { id?: ID; name: string }): Promise<TemplateCategory>
+    removeCategory(id: ID): Promise<void>
+  }
+
+  comments: {
+    list(postId: ID): Promise<PostComment[]>
+    reply(commentId: ID, text: string): Promise<PostComment>
+  }
+
+  insights: {
+    account(accountId: ID, rangeDays: number): Promise<AccountInsights>
+  }
+
+  settings: {
+    get(): Promise<Settings>
+    update(patch: Partial<Settings>): Promise<Settings>
+  }
+
+  notifications: {
+    list(): Promise<AppNotification[]>
+    markRead(id: ID): Promise<void>
+    markAllRead(): Promise<void>
+  }
+
+  ai: {
+    /** Returns a few caption options to pick from. */
+    generateCaptions(request: CaptionRequest): Promise<string[]>
+  }
+}
+
+/** Thrown by any implementation for a user-facing failure. */
+export class ApiError extends Error {
+  constructor(message: string, readonly code: string = 'error') {
+    super(message)
+  }
+}

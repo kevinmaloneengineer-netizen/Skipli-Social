@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-canvas text-ink font-sans text-sm; }
+  ::selection { @apply bg-brand-100; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@keyframes slide-in-right { from { transform: translateX(24px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes pop-in { from { transform: scale(.97); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@utility animate-slide-in { animation: slide-in-right .2s ease-out; }
+@utility animate-pop { animation: pop-in .15s ease-out; }
+@utility animate-fade { animation: fade-in .15s ease-out; }
