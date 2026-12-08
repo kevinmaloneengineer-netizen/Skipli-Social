@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { Bot, Braces, CheckCircle2, FileText, Info, Loader2, LockKeyhole, Pencil, Plus, Trash2, UserCheck } from 'lucide-react'
+import { Bot, Braces, CheckCircle2, FileText, Info, Loader2, LockKeyhole, Pencil, Plus, Trash2, UserCheck, Users } from 'lucide-react'
+import { TeamSection } from '@/features/team/TeamSection'
 import { useSession, useSettings, useUpdateSettings, useUsers } from '@/api/hooks'
 import type { Placeholder, Settings } from '@/api/types'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +21,7 @@ const SECTIONS = [
   { id: 'defaults', label: 'Post defaults', icon: FileText, description: 'Hashtags, signature, approvals' },
   { id: 'placeholders', label: 'Placeholders', icon: Braces, description: 'Auto-filled details' },
   { id: 'reviewers', label: 'Approval reviewers', icon: UserCheck, description: 'Who approves posts' },
+  { id: 'team', label: 'Team & access', icon: Users, description: 'Give staff a link and PIN' },
 ] as const
 
 export function SettingsPage() {
@@ -77,6 +79,8 @@ export function SettingsPage() {
             <DefaultsSection settings={settings} save={save} />
           ) : section === 'placeholders' ? (
             <PlaceholdersSection settings={settings} />
+          ) : section === 'team' ? (
+            <TeamSection />
           ) : (
             <ReviewersSection settings={settings} save={save} />
           )}
@@ -382,7 +386,13 @@ function ReviewersSection({ settings, save }: SectionProps) {
           )
         })}
       </div>
-      <p className="text-xs text-ink-subtle">Team members come from Skipli → Users. Invite staff there with their email or phone.</p>
+      <p className="text-xs text-ink-subtle">
+        Add people in{' '}
+        <NavLink to="/settings/team" className="font-medium text-brand-700 hover:underline">
+          Team & access
+        </NavLink>
+        .
+      </p>
     </Panel>
   )
 }

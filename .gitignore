@@ -3,3 +3,8 @@ dist
 .env.local
 .DS_Store
 *.tsbuildinfo
+.data
+dist-server
+.vercel
+.env*
+!.env.example

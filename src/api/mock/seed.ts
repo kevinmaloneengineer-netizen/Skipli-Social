@@ -1,5 +1,7 @@
 import { addDays, format, setHours, setMinutes, startOfDay } from 'date-fns'
 import type {
+  AccessLink,
+  ConnectCandidate,
   AppNotification,
   Campaign,
   CaptionTemplate,
@@ -28,6 +30,10 @@ export interface Db {
   currentUserId: string
   restaurant: Restaurant
   users: User[]
+  /** Missing in data saved before team access existed; the mock adds it on load. */
+  accessLinks: AccessLink[]
+  /** Pages/locations found by a real platform sign-in, waiting to be picked on the Connect page. */
+  connectCandidates?: Omit<ConnectCandidate, 'connected'>[]
   accounts: SocialAccount[]
   posts: Post[]
   campaigns: Campaign[]
@@ -374,6 +380,7 @@ export function createSeed(now = new Date()): Db {
     currentUserId: 'u_maya',
     restaurant,
     users,
+    accessLinks: [],
     accounts,
     posts,
     campaigns,

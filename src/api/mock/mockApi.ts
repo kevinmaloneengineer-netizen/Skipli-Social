@@ -1,8 +1,11 @@
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns'
 import { ApiError, type SocialApi } from '../client'
 import type {
+  AccessLink,
+  ConnectCandidate,
   ActivityEvent,
   AppNotification,
+  ChatMessage,
   ID,
   MediaAsset,
   NotificationType,
@@ -15,20 +18,41 @@ import type {
   SocialAccount,
   User,
 } from '../types'
-import { PLATFORM_RULES, validateForPlatform } from '@/domain/platforms'
+import { defaultOptions, PLATFORM_RULES, validateForPlatform } from '@/domain/platforms'
 import { canPublishDirectly, canManageWorkspace, isReviewer } from '@/domain/permissions'
 import { resolvePlaceholders } from '@/domain/placeholders'
 import { nextOccurrence } from '@/domain/recurrence'
 import { createSeed, DB_VERSION, fakeMetrics, seeded, type Db } from './seed'
+import { postTitle } from '@/domain/posts'
 import { writeCaptions } from './ai'
 import { logoArt } from './art'
+import { readAsset } from '../files'
 
 const STORAGE_KEY = 'skipli-social:db'
 
 const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 const nowIso = () => new Date().toISOString()
+const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+const randomCode = (n: number) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => ALPHABET[x % ALPHABET.length]).join('')
+const randomPin = () => String(crypto.getRandomValues(new Uint32Array(1))[0] % 100000).padStart(5, '0')
+/** Wrong-PIN attempts per link (memory only, shared by all instances): 5 tries, then a 10-minute pause. */
+const pinFailures = new Map<string, { count: number; until: number }>()
 const clone = <T,>(v: T): T => structuredClone(v)
 const wait = (ms = 140 + Math.random() * 160) => new Promise((r) => setTimeout(r, ms))
+
+/** Where the data lives: localStorage in the browser demo, Firestore on the server (server/data). */
+export interface DbStore {
+  load(): Db | null
+  save(db: Db): void
+}
+
+const localStore: DbStore = {
+  load: () => {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as Db) : null
+  },
+  save: (db) => localStorage.setItem(STORAGE_KEY, JSON.stringify(db)),
+}
 
 /**
  * localStorage-backed implementation of SocialApi.
@@ -38,17 +62,35 @@ const wait = (ms = 140 + Math.random() * 160) => new Promise((r) => setTimeout(r
 export class MockSocialApi implements SocialApi {
   private db: Db
 
-  constructor() {
+  /** Pages/locations found by a real platform sign-in (see api/live/liveGoogle.ts), so connect() can add them. */
+  rememberCandidates(list: Omit<ConnectCandidate, 'connected'>[]): Promise<void> {
+    if (!Array.isArray(list)) return Promise.reject(new ApiError('Invalid list.', 'invalid'))
+    return this.run(() => {
+      if (!canManageWorkspace(this.me)) throw new ApiError('Only owners and managers can connect channels.', 'forbidden')
+      list = list.filter((c) => c && c.platform in PLATFORM_RULES && typeof c.id === "string" && typeof c.name === "string" && c.id.startsWith(`${c.platform}:`)).slice(0, 100)
+      this.db.connectCandidates = [...(this.db.connectCandidates ?? []).filter((c) => !list.some((n) => n.id === c.id)), ...list]
+    }, true)
+  }
+
+  private markConnected(platform: Platform, list: Omit<ConnectCandidate, 'connected'>[]): ConnectCandidate[] {
+    return list.map((c) => ({ ...c, connected: this.db.accounts.some((a) => a.platform === platform && a.handle === c.handle) }))
+  }
+
+  constructor(
+    private readonly store: DbStore = localStore,
+    /** Fake network delay; off on the server. */
+    private readonly latency = true,
+  ) {
     this.db = this.load()
   }
 
   // ── storage ────────────────────────────────────────────────────────────
   private load(): Db {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as Db
-        if (parsed.version === DB_VERSION) return parsed
+      const parsed = this.store.load()
+      if (parsed?.version === DB_VERSION) {
+        parsed.accessLinks ??= []
+        return parsed
       }
     } catch {
       /* fall through to a fresh seed */
@@ -60,7 +102,7 @@ export class MockSocialApi implements SocialApi {
 
   private persist(db: Db = this.db) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
+      this.store.save(db)
     } catch {
       throw new ApiError('Demo storage is full. Delete some media from the Library and try again.', 'quota')
     }
@@ -68,11 +110,40 @@ export class MockSocialApi implements SocialApi {
 
   /** Every call goes through here: simulated latency, queue processing, save. */
   private async run<T>(fn: () => T, mutate = false): Promise<T> {
-    await wait()
-    this.processQueue()
+    if (this.latency) await wait()
+    const due = this.processQueue()
     const result = fn()
-    if (mutate) this.persist()
+    if (mutate || due) this.persist()
     return clone(result)
+  }
+
+  /** Server: act as the signed-in member for this request. */
+  actAs(userId: ID) {
+    if (!this.db.users.some((u) => u.id === userId)) throw new ApiError('Your access was removed. Ask the owner for a new link.', 'unauthenticated')
+    this.db.currentUserId = userId
+  }
+
+  /** Server worker: publish whatever is due. True if anything changed. */
+  publishDue() {
+    const due = this.processQueue()
+    if (due) this.persist()
+    return due
+  }
+
+  /** Server: the access link a session was made from, if it still works. */
+  activeLink(linkId: ID) {
+    return this.db.accessLinks.find((l) => l.id === linkId) ?? null
+  }
+
+  linkIdFor(code: string) {
+    return this.db.accessLinks.find((l) => l.code === code)?.id ?? null
+  }
+
+  /** Server: a member's link (bootstrap makes the owner's first one). */
+  makeLinkFor(userId: ID) {
+    const link = this.newLink(userId)
+    this.persist()
+    return clone(link)
   }
 
   /** Reset demo data (exposed on window for convenience). */
@@ -157,7 +228,7 @@ export class MockSocialApi implements SocialApi {
   }
 
   /** The publishing queue: what a backend worker would do on a timer. */
-  private processQueue() {
+  private processQueue(): boolean {
     const now = new Date()
     let changed = false
     const children: Post[] = []
@@ -186,7 +257,7 @@ export class MockSocialApi implements SocialApi {
       }
     }
     if (children.length) this.db.posts.push(...children)
-    if (changed) this.persist()
+    return changed
   }
 
   private applyInput(post: Post, input: PostInput) {
@@ -245,7 +316,98 @@ export class MockSocialApi implements SocialApi {
     }
   }
 
+  private requireManager() {
+    if (!canManageWorkspace(this.me)) throw new ApiError('Only owners and managers can manage team access.', 'forbidden')
+  }
+
+  /** Checks the signed-in user may change this member's access. */
+  private member(userId: ID): User {
+    this.requireManager()
+    const u = this.db.users.find((x) => x.id === userId)
+    if (!u) throw new ApiError('This team member no longer exists.', 'not_found')
+    if (u.role === 'owner') throw new ApiError('The owner signs in with their own Skipli account.', 'forbidden')
+    if (u.role === 'manager' && this.me.role !== 'owner') throw new ApiError('Only the owner can change a manager’s access.', 'forbidden')
+    if (u.id === this.me.id) throw new ApiError('You can’t change your own access.', 'forbidden')
+    return u
+  }
+
+  /** One active link per member: a new one replaces the old. */
+  private newLink(userId: ID): AccessLink {
+    const link: AccessLink = { id: uid('al'), userId, code: randomCode(20), pin: randomPin(), createdBy: this.me.id, createdAt: nowIso(), lastUsedAt: null }
+    this.db.accessLinks = [...this.db.accessLinks.filter((l) => l.userId !== userId), link]
+    return link
+  }
+
+  /** Saves a file that was already read (browser) or stored (server: Firebase Storage). */
+  addMedia(asset: Pick<MediaAsset, 'name' | 'url' | 'type' | 'width' | 'height' | 'sizeBytes'>, folderId: ID | null) {
+    return this.run(() => {
+      const m: MediaAsset = { ...asset, id: uid('med'), folderId, tags: [], archived: false, createdAt: nowIso() }
+      this.db.media.push(m)
+      try {
+        this.persist()
+      } catch (e) {
+        this.db.media.pop()
+        throw e
+      }
+      return m
+    })
+  }
+
   // ── API ────────────────────────────────────────────────────────────────
+  access: SocialApi['access'] = {
+    list: () =>
+      this.run(() => {
+        this.requireManager()
+        return this.db.accessLinks
+      }),
+    create: ({ name, role }) =>
+      this.run(() => {
+        this.requireManager()
+        const clean = name.trim().replace(/\s+/g, ' ')
+        if (!clean) throw new ApiError('Enter their name.', 'invalid')
+        if (role === 'manager' && this.me.role !== 'owner') throw new ApiError('Only the owner can add managers.', 'forbidden')
+        if (this.db.users.some((u) => u.name.toLowerCase() === clean.toLowerCase()))
+          throw new ApiError(`${clean} is already on the team. Use “New link” on their row instead.`, 'conflict')
+        const user: User = { id: uid('u'), name: clean, role, avatarHue: this.db.users.length % 6 }
+        this.db.users.push(user)
+        return { user, link: this.newLink(user.id) }
+      }, true),
+    renew: (userId) => this.run(() => this.newLink(this.member(userId).id), true),
+    revoke: (userId) =>
+      this.run(() => {
+        this.member(userId)
+        this.db.accessLinks = this.db.accessLinks.filter((l) => l.userId !== userId)
+      }, true),
+    lookup: (code) =>
+      this.run(() => {
+        const { user } = this.linkFor(code)
+        return { restaurantName: this.db.restaurant.name, userName: user.name, role: user.role }
+      }),
+    redeem: (code, pin) =>
+      this.run(() => {
+        const { link, user } = this.linkFor(code)
+        const f = pinFailures.get(code)
+        if (f && f.until > Date.now()) throw new ApiError('Too many wrong PINs. Try again in 10 minutes or ask the owner for a new one.', 'locked')
+        if (pin.trim() !== link.pin) {
+          // A finished pause starts the count again.
+          const count = (f && !f.until ? f.count : 0) + 1
+          pinFailures.set(code, count >= 5 ? { count: 0, until: Date.now() + 10 * 60_000 } : { count, until: 0 })
+          throw new ApiError(count >= 5 ? 'Too many wrong PINs. Try again in 10 minutes or ask the owner for a new one.' : `That PIN isn’t right. ${5 - count} ${5 - count === 1 ? 'try' : 'tries'} left.`, 'wrong_pin')
+        }
+        pinFailures.delete(code)
+        link.lastUsedAt = nowIso()
+        this.db.currentUserId = user.id
+        return { user, restaurant: this.db.restaurant }
+      }, true),
+  }
+
+  private linkFor(code: string) {
+    const link = this.db.accessLinks.find((l) => l.code === code)
+    const user = link && this.db.users.find((u) => u.id === link.userId)
+    if (!link || !user) throw new ApiError('This access link is no longer active. Ask the owner for a new one.', 'not_found')
+    return { link, user }
+  }
+
   session: SocialApi['session'] = {
     get: () => this.run(() => ({ user: this.me, restaurant: this.db.restaurant })),
     listUsers: () => this.run(() => this.db.users),
@@ -260,13 +422,10 @@ export class MockSocialApi implements SocialApi {
   accounts: SocialApi['accounts'] = {
     list: () => this.run(() => this.db.accounts),
     authorize: async (platform: Platform) => {
-      await wait(900) // the platform's sign-in window
+      if (this.latency) await wait(900) // the platform's sign-in window
       return this.run(() => {
         if (!canManageWorkspace(this.me)) throw new ApiError('Only owners and managers can connect channels.', 'forbidden')
-        return candidatesFor(platform, this.db.restaurant.name).map((c) => ({
-          ...c,
-          connected: this.db.accounts.some((a) => a.platform === platform && a.handle === c.handle),
-        }))
+        return { candidates: this.markConnected(platform, candidatesFor(platform, this.db.restaurant.name)) }
       })
     },
     connect: (platform: Platform, candidateIds: ID[]) =>
@@ -274,7 +433,7 @@ export class MockSocialApi implements SocialApi {
         if (!canManageWorkspace(this.me)) throw new ApiError('Only owners and managers can connect channels.', 'forbidden')
         if (!candidateIds.length) throw new ApiError('Pick at least one to connect.', 'invalid')
         const added: SocialAccount[] = []
-        for (const c of candidatesFor(platform, this.db.restaurant.name).filter((c) => candidateIds.includes(c.id))) {
+        for (const c of [...candidatesFor(platform, this.db.restaurant.name), ...(this.db.connectCandidates ?? [])].filter((c) => c.platform === platform && candidateIds.includes(c.id))) {
           const existing = this.db.accounts.find((a) => a.platform === platform && a.handle === c.handle)
           if (existing) {
             existing.status = 'connected'
@@ -499,20 +658,7 @@ export class MockSocialApi implements SocialApi {
           .filter((m) => !s || m.name.toLowerCase().includes(s) || m.tags.some((t) => t.includes(s)))
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
       }),
-    upload: async (file, folderId) => {
-      const asset = await readAsset(file)
-      return this.run(() => {
-        const m: MediaAsset = { ...asset, id: uid('med'), folderId, tags: [], archived: false, createdAt: nowIso() }
-        this.db.media.push(m)
-        try {
-          this.persist()
-        } catch (e) {
-          this.db.media.pop()
-          throw e
-        }
-        return m
-      })
-    },
+    upload: async (file, folderId) => this.addMedia(await readAsset(file), folderId),
     update: (id, patch) =>
       this.run(() => {
         const m = this.db.media.find((x) => x.id === id)
@@ -696,7 +842,114 @@ export class MockSocialApi implements SocialApi {
       await wait(700)
       return writeCaptions(req)
     },
+    chat: async (history) => {
+      await wait(500 + Math.random() * 500)
+      const text = history.at(-1)?.text ?? ''
+      // The one action the demo agent can take for real: save a draft post.
+      if (/\b(create|make|save|start|add)\b.*\bdraft\b/i.test(text)) return this.agentDraft(text)
+      return answerChat(text, this.db)
+    },
   }
+
+  private async agentDraft(text: string): Promise<ChatMessage> {
+    const topic = text.replace(/^.*?\bdraft\b(\s+post)?(\s+(for|about|on))?\s*/i, '').replace(/[.!?]+$/, '').trim() || 'our chef’s special'
+    const [caption] = writeCaptions({ prompt: topic, voice: 'friendly', length: 'medium', emoji: 'minimal' })
+    const accounts = this.db.accounts.filter((a) => a.status === 'connected' && (a.platform === 'facebook' || a.platform === 'instagram'))
+    const post = await this.posts.create(
+      {
+        caption,
+        media: [],
+        targets: accounts.map((a) => ({ accountId: a.id, caption: null })),
+        options: Object.assign({}, ...accounts.map((a) => defaultOptions(a.platform))),
+        scheduledAt: null,
+        recurrence: null,
+        campaignId: null,
+      },
+      'draft',
+    )
+    return {
+      role: 'assistant',
+      text: `Done. I saved a draft for ${accounts.map((a) => PLATFORM_RULES[a.platform].label).join(' and ')}:\n\n${caption}\n\nAdd a photo and it’s ready to send for approval.`,
+      links: [
+        { label: 'Open draft', to: `/posts/${post.id}` },
+        { label: 'Edit draft', to: `/posts/${post.id}/edit` },
+      ],
+    }
+  }
+}
+
+/**
+ * Demo assistant: answers a few common questions from the workspace data.
+ * The real backend replaces this with a language model that can see the same data.
+ */
+function answerChat(input: string, db: Db): ChatMessage {
+  const q = input.toLowerCase()
+  const has = (...words: string[]) => words.some((w) => q.includes(w))
+  const title = (p: Post) => postTitle(p, 60)
+  const reply = (text: string, links?: ChatMessage['links']): ChatMessage => ({ role: 'assistant', text, links })
+
+  if (has('caption', 'write', 'post about', 'draft')) {
+    const topic = input.replace(/^(please\s+)?(write|draft|make)( me)?( a)?( caption| post)?( for| about)?\s*/i, '').trim()
+    const [caption] = writeCaptions({ prompt: topic || 'our chef’s special', voice: 'friendly', length: 'medium', emoji: 'minimal' })
+    return reply(`Here’s a caption you could use:\n\n${caption}\n\nWant it shorter, funnier or in another voice? Just ask, or open it in a new post.`, [
+      { label: 'Use in a new post', to: `/posts/new?caption=${encodeURIComponent(caption)}` },
+    ])
+  }
+  if (has('approv', 'review', 'waiting', 'pending')) {
+    const waiting = db.posts.filter((p) => p.status === 'awaiting_approval')
+    const changes = db.posts.filter((p) => p.status === 'changes_requested')
+    if (!waiting.length && !changes.length) return reply('Nothing is waiting for approval right now. 🎉')
+    const lines = waiting.slice(0, 3).map((p) => `• ${title(p)}`)
+    return reply(
+      `${waiting.length} post${waiting.length === 1 ? ' is' : 's are'} waiting for approval${lines.length ? `:\n${lines.join('\n')}` : '.'}` +
+        (changes.length ? `\n\n${changes.length} more ${changes.length === 1 ? 'needs' : 'need'} changes before they can go out.` : ''),
+      [{ label: 'Open Approvals', to: '/approvals' }],
+    )
+  }
+  if (has('fail', 'error', 'problem', 'wrong')) {
+    const failed = db.posts.filter((p) => p.status === 'failed')
+    if (!failed.length) return reply('No failed posts. Everything went out as planned.')
+    return reply(
+      `${failed.length} post${failed.length === 1 ? '' : 's'} failed to publish:\n${failed.map((p) => `• ${title(p)}`).join('\n')}\n\nThe usual cause is an expired channel connection. Reconnect it, then publish again.`,
+      [
+        { label: 'See problems', to: '/posts?view=problems' },
+        { label: 'Channels', to: '/channels' },
+      ],
+    )
+  }
+  if (has('channel', 'connect', 'account', 'disconnect', 'expired')) {
+    const expired = db.accounts.filter((a) => a.status === 'expired')
+    const ok = db.accounts.filter((a) => a.status === 'connected')
+    return reply(
+      `${ok.length} channel${ok.length === 1 ? ' is' : 's are'} connected.` +
+        (expired.length ? ` ${expired.map((a) => `${PLATFORM_RULES[a.platform].label} (${a.name})`).join(', ')} needs reconnecting, so posts there will fail until you do.` : ' All good.'),
+      [{ label: expired.length ? 'Reconnect' : 'Open Channels', to: '/channels' }],
+    )
+  }
+  if (has('schedule', 'upcoming', 'this week', 'next', 'calendar', 'plan')) {
+    const now = Date.now()
+    const next = db.posts
+      .filter((p) => p.scheduledAt && new Date(p.scheduledAt).getTime() > now && ['scheduled', 'awaiting_approval'].includes(p.status))
+      .sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!))
+      .slice(0, 4)
+    if (!next.length) return reply('Nothing is scheduled yet. A good rhythm for a restaurant is 3–4 posts a week.', [{ label: 'Plan a post', to: '/posts/new' }])
+    return reply(`Coming up next:\n${next.map((p) => `• ${format(parseISO(p.scheduledAt!), 'EEE, MMM d · h:mm a')}: ${title(p)}`).join('\n')}`, [
+      { label: 'Open calendar', to: '/calendar' },
+    ])
+  }
+  if (has('idea', 'what should', 'suggest', 'inspire')) {
+    const campaign = db.campaigns.find((c) => new Date(c.endDate) >= startOfDay(new Date()))
+    return reply(
+      ['A few ideas for this week:', '• Behind the scenes: your kitchen at 6am while the broth starts', '• A regular’s favorite order, with their permission', '• A “one day only” special to give people a reason to come in today']
+        .concat(campaign ? [`• Something for your “${campaign.name}” campaign: ${campaign.description}`] : [])
+        .join('\n'),
+      [{ label: 'Write a post', to: '/posts/new' }],
+    )
+  }
+  if (has('hello', 'hi', 'hey')) return reply(`Hi! I’m the Skipli assistant for ${db.restaurant.name}. Ask me to write a caption, or what’s waiting for approval.`)
+  return reply(
+    'I can help with things like:\n• Writing a caption (“write a post about our new matcha latte”)\n• Saving a draft for you (“create a draft about Pho Friday”)\n• What’s waiting for approval\n• What’s scheduled this week\n• Failed posts and channel problems\n• Ideas for what to post',
+  )
 }
 
 /** What the mock "finds" after signing in with each platform. */
@@ -719,50 +972,4 @@ function candidatesFor(platform: Platform, restaurant: string) {
     ],
   }
   return list[platform].map((c) => ({ ...c, id: `${platform}:${c.handle}`, platform, avatarUrl: logo }))
-}
-
-// ── file reading (demo only: real backend uploads to storage) ────────────
-const MAX_VIDEO_BYTES = 4 * 1024 * 1024
-
-async function readAsset(file: File): Promise<Pick<MediaAsset, 'name' | 'url' | 'type' | 'width' | 'height' | 'sizeBytes'>> {
-  if (file.type.startsWith('image/')) {
-    const url = await downscaleImage(file, 1440)
-    const img = await loadImage(url)
-    return { name: file.name, url, type: 'image', width: img.naturalWidth, height: img.naturalHeight, sizeBytes: Math.round(url.length * 0.75) }
-  }
-  if (file.type.startsWith('video/')) {
-    if (file.size > MAX_VIDEO_BYTES) throw new ApiError('In this demo, videos must be under 4 MB.', 'too_large')
-    const url = await new Promise<string>((resolve, reject) => {
-      const r = new FileReader()
-      r.onload = () => resolve(r.result as string)
-      r.onerror = () => reject(new ApiError('Could not read this file.'))
-      r.readAsDataURL(file)
-    })
-    return { name: file.name, url, type: 'video', width: 1080, height: 1920, sizeBytes: file.size }
-  }
-  throw new ApiError('Upload a photo (JPG, PNG, WebP) or a video (MP4, MOV).', 'unsupported')
-}
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image()
-    img.onload = () => resolve(img)
-    img.onerror = () => reject(new ApiError('This image could not be opened.'))
-    img.src = src
-  })
-}
-
-async function downscaleImage(file: File, max: number): Promise<string> {
-  const src = URL.createObjectURL(file)
-  try {
-    const img = await loadImage(src)
-    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.round(img.naturalWidth * scale)
-    canvas.height = Math.round(img.naturalHeight * scale)
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/jpeg', 0.82)
-  } finally {
-    URL.revokeObjectURL(src)
-  }
 }

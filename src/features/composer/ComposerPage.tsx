@@ -159,6 +159,8 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
       else d.time = '11:00'
     }
     d.campaignId = params.get('campaign') ?? ''
+    // The assistant chat can hand over a caption it wrote.
+    d.caption = params.get('caption') ?? d.caption
     d.addHashtags = !!settings?.defaults.useHashtags
     d.addSignature = !!settings?.defaults.useSignature
     return d

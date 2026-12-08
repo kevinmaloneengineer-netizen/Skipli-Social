@@ -1,11 +1,15 @@
 import type {
+  AccessInvite,
+  AccessLink,
+  Role,
   AccountInsights,
   AppNotification,
   Campaign,
   CampaignInput,
   CaptionRequest,
+  ChatMessage,
   CaptionTemplate,
-  ConnectCandidate,
+  AuthorizeResult,
   ID,
   MediaAsset,
   MediaFolder,
@@ -37,12 +41,29 @@ export interface SocialApi {
     listUsers(): Promise<User[]>
     /** Demo helper — lets the mock switch between owner and staff. */
     switchUser(userId: ID): Promise<Session>
+    /** Real backend only: ends this device's session. */
+    signOut?(): Promise<void>
+  }
+
+  /** Team access by link + PIN (owners and managers manage it). */
+  access: {
+    list(): Promise<AccessLink[]>
+    /** Adds a team member and makes their link + PIN. Only owners can add managers. */
+    create(input: { name: string; role: Exclude<Role, 'owner'> }): Promise<{ user: User; link: AccessLink }>
+    /** New link + PIN for an existing member (the old link stops working). */
+    renew(userId: ID): Promise<AccessLink>
+    /** The link stops working. The member stays in history (posts, approvals). */
+    revoke(userId: ID): Promise<void>
+    /** Public: who the link is for, without the PIN. */
+    lookup(code: string): Promise<AccessInvite>
+    /** Public: signs in with link + PIN. */
+    redeem(code: string, pin: string): Promise<Session>
   }
 
   accounts: {
     list(): Promise<SocialAccount[]>
     /** Runs the platform sign-in (OAuth) and returns the pages/profiles/locations the user manages. */
-    authorize(platform: Platform): Promise<ConnectCandidate[]>
+    authorize(platform: Platform): Promise<AuthorizeResult>
     /** Adds the chosen pages/profiles as channels. */
     connect(platform: Platform, candidateIds: ID[]): Promise<SocialAccount[]>
     reconnect(accountId: ID): Promise<SocialAccount>
@@ -115,6 +136,8 @@ export interface SocialApi {
   ai: {
     /** Returns a few caption options to pick from. */
     generateCaptions(request: CaptionRequest): Promise<string[]>
+    /** Answers the latest user message in a chat with the assistant. */
+    chat(history: ChatMessage[]): Promise<ChatMessage>
   }
 }
 

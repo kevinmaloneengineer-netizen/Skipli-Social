@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './index'
 import type {
+  ChatMessage,
   CampaignInput,
   CaptionRequest,
   ID,
@@ -45,6 +46,41 @@ export function useSwitchUser() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (userId: ID) => api.session.switchUser(userId),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+// ── Team access (link + PIN) ─────────────────────────────────────────────
+export const useAccessLinks = (enabled = true) => useQuery({ queryKey: ['access'], queryFn: api.access.list, enabled })
+export const useAccessInvite = (code: string) => useQuery({ queryKey: ['access-invite', code], queryFn: () => api.access.lookup(code), retry: false })
+
+export function useAccessActions() {
+  const qc = useQueryClient()
+  const done = () => {
+    qc.invalidateQueries({ queryKey: ['access'] })
+    qc.invalidateQueries({ queryKey: keys.users })
+  }
+  return {
+    create: useMutation({ mutationFn: api.access.create, onSuccess: done }),
+    renew: useMutation({ mutationFn: (userId: ID) => api.access.renew(userId), onSuccess: done }),
+    revoke: useMutation({ mutationFn: (userId: ID) => api.access.revoke(userId), onSuccess: done }),
+  }
+}
+
+/** Real backend only (api.session.signOut exists): ends this device's session. */
+export function useSignOut() {
+  const qc = useQueryClient()
+  const mutation = useMutation({
+    mutationFn: () => api.session.signOut?.() ?? Promise.resolve(),
+    onSuccess: () => qc.clear(),
+  })
+  return { available: !!api.session.signOut, ...mutation }
+}
+
+export function useRedeemAccess() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ code, pin }: { code: string; pin: string }) => api.access.redeem(code, pin),
     onSuccess: () => qc.invalidateQueries(),
   })
 }
@@ -213,4 +249,9 @@ export function useNotificationActions() {
 }
 
 // ── AI ────────────────────────────────────────────────────────────────────
+export function useAiChat() {
+  const qc = useQueryClient()
+  // The agent can change data (e.g. save a draft), so refresh lists after each answer.
+  return useMutation({ mutationFn: (history: ChatMessage[]) => api.ai.chat(history), onSuccess: () => qc.invalidateQueries() })
+}
 export const useGenerateCaptions = () => useMutation({ mutationFn: (req: CaptionRequest) => api.ai.generateCaptions(req) })

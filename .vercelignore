@@ -1,0 +1,9 @@
+# Not uploaded by `vercel` CLI deploys (secrets go in Vercel → Settings → Environment Variables)
+.env
+.env.*
+!.env.example
+*firebase-adminsdk*.json
+.data
+node_modules
+dist
+dist-server

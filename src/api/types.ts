@@ -19,6 +19,29 @@ export interface User {
   avatarHue: number
 }
 
+/**
+ * A personal link + PIN the owner gives a team member, so they can use the
+ * connected channels without ever getting the Facebook/Google/... logins.
+ */
+export interface AccessLink {
+  id: ID
+  userId: ID
+  /** Random part of the link: <app>/join/<code>. */
+  code: string
+  /** 5 digits. Visible to owners/managers so they can resend it. */
+  pin: string
+  createdBy: ID
+  createdAt: string
+  lastUsedAt: string | null
+}
+
+/** What the join page may show before the PIN is entered. */
+export interface AccessInvite {
+  restaurantName: string
+  userName: string
+  role: Role
+}
+
 export interface Restaurant {
   id: ID
   name: string
@@ -51,6 +74,14 @@ export interface SocialAccount {
 }
 
 /** A page / profile / location the user can pick after signing in with a platform. */
+export interface AuthorizeResult {
+  candidates: ConnectCandidate[]
+  /** The platform account the user signed in with, e.g. an email. */
+  signedInAs?: string
+  /** Something the user should know, e.g. the platform still has to approve API access. */
+  notice?: string
+}
+
 export interface ConnectCandidate {
   id: ID
   platform: Platform
@@ -331,6 +362,16 @@ export interface AppNotification {
 }
 
 // ── AI ────────────────────────────────────────────────────────────────────
+/** One message in the in-app AI assistant chat. */
+export interface ChatMessage {
+  role: 'user' | 'assistant'
+  text: string
+  /** In-app shortcuts the assistant suggests (path inside the app). */
+  links?: { label: string; to: string }[]
+  /** Which AI service wrote the answer (shown only in local development). */
+  provider?: string
+}
+
 export interface CaptionRequest {
   prompt: string
   voice: Voice

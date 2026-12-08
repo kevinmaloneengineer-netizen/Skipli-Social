@@ -17,6 +17,11 @@ import { AccountInsightsPage } from '@/features/insights/AccountInsightsPage'
 import { ChannelsPage } from '@/features/channels/ChannelsPage'
 import { ConnectChannelPage } from '@/features/channels/ConnectChannelPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { AgentPage } from '@/features/assistant/AgentPage'
+import { GiveAccessPage } from '@/features/team/GiveAccessPage'
+import { MemberAccessPage } from '@/features/team/MemberAccessPage'
+import { JoinPage } from '@/features/team/JoinPage'
+import { SignedOutPage } from '@/features/team/SignedOutPage'
 import { NotFound } from './NotFound'
 
 const queryClient = new QueryClient({
@@ -28,11 +33,15 @@ const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
 
 const router = createBrowserRouter(
   [
+    // Public: team members open their access link here (no app chrome).
+    { path: 'join/:code', element: <JoinPage /> },
+    { path: 'signed-out', element: <SignedOutPage /> },
     {
       element: <AppLayout />,
       children: [
         { index: true, element: <Navigate to="/overview" replace /> },
         { path: 'overview', element: <OverviewPage /> },
+        { path: 'agent', element: <AgentPage /> },
         { path: 'calendar', element: <CalendarPage /> },
         { path: 'posts', element: <PostsPage /> },
         { path: 'posts/new', element: <ComposerPage /> },
@@ -47,6 +56,8 @@ const router = createBrowserRouter(
         { path: 'channels', element: <ChannelsPage /> },
         { path: 'channels/connect', element: <ConnectChannelPage /> },
         { path: 'settings', element: <Navigate to="/settings/ai" replace /> },
+        { path: 'settings/team/new', element: <GiveAccessPage /> },
+        { path: 'settings/team/:userId', element: <MemberAccessPage /> },
         { path: 'settings/:section', element: <SettingsPage /> },
         { path: '*', element: <NotFound /> },
       ],

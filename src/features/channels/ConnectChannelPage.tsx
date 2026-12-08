@@ -1,9 +1,9 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Check, CheckCircle2, ExternalLink, LockKeyhole, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, ExternalLink, Info, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { useAccountActions } from '@/api/hooks'
-import type { ConnectCandidate, Platform } from '@/api/types'
+import type { AuthorizeResult, Platform } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Misc'
 import { errorMessage, useToast } from '@/components/ui/Toast'
@@ -50,7 +50,8 @@ const STEPS = ['Choose platform', 'Sign in', 'Pick accounts']
 export function ConnectChannelPage() {
   const [params, setParams] = useSearchParams()
   const platform = PLATFORMS.find((p) => p === params.get('platform')) ?? null
-  const [candidates, setCandidates] = useState<ConnectCandidate[] | null>(null)
+  const [auth, setAuth] = useState<AuthorizeResult | null>(null)
+  const candidates = auth?.candidates ?? null
   const [picked, setPicked] = useState<string[]>([])
   const { authorize, connect } = useAccountActions()
   const navigate = useNavigate()
@@ -58,16 +59,16 @@ export function ConnectChannelPage() {
   const step = !platform ? 0 : !candidates ? 1 : 2
 
   const choose = (p: Platform | null) => {
-    setCandidates(null)
+    setAuth(null)
     setPicked([])
     setParams(p ? { platform: p } : {})
   }
 
   const signIn = () =>
     authorize.mutate(platform!, {
-      onSuccess: (list) => {
-        setCandidates(list)
-        setPicked(list.filter((c) => !c.connected).slice(0, 1).map((c) => c.id))
+      onSuccess: (res) => {
+        setAuth(res)
+        setPicked(res.candidates.filter((c) => !c.connected).slice(0, 1).map((c) => c.id))
       },
       onError: (e) => toast.error(errorMessage(e)),
     })
@@ -167,7 +168,13 @@ export function ConnectChannelPage() {
         <Card className="mx-auto max-w-xl p-8">
           <div className="flex items-center gap-2 text-[13px] font-medium text-success-700">
             <CheckCircle2 className="size-4" /> Signed in with {PLATFORM_RULES[platform].label}
+            {auth?.signedInAs && <span className="font-normal text-ink-muted">as {auth.signedInAs}</span>}
           </div>
+          {auth?.notice && (
+            <p className="mt-3 flex items-start gap-2 rounded-lg bg-info-50 px-3 py-2.5 text-[13px] text-info-700">
+              <Info className="mt-px size-4 shrink-0" /> {auth.notice}
+            </p>
+          )}
           <h2 className="mt-2 text-lg font-semibold">{INFO[platform].pick}</h2>
           <p className="text-[13px] text-ink-muted">We found {candidates.length} you manage.</p>
           <ul className="mt-5 space-y-2">
