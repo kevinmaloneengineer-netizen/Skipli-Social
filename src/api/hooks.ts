@@ -77,6 +77,32 @@ export function useSignOut() {
   return { available: !!api.session.signOut, ...mutation }
 }
 
+// ── Email sign-in (real backend only) ─────────────────────────────────────
+export const loginAvailable = !!api.login
+
+export function useLoginStatus() {
+  return useQuery({ queryKey: ['login-status'], queryFn: () => api.login!.status(), enabled: !!api.login })
+}
+
+export function useEmailSignIn() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) => api.login!.signIn(email, password),
+    onSuccess: () => qc.invalidateQueries(),
+  })
+}
+
+export const usePasswordReset = () => useMutation({ mutationFn: (email: string) => api.login!.resetPassword(email) })
+
+export function useLoginActions() {
+  const qc = useQueryClient()
+  const done = () => qc.invalidateQueries({ queryKey: ['login-status'] })
+  return {
+    setUp: useMutation({ mutationFn: ({ email, password }: { email: string; password: string }) => api.login!.setUp(email, password), onSuccess: done }),
+    remove: useMutation({ mutationFn: () => api.login!.remove(), onSuccess: done }),
+  }
+}
+
 export function useRedeemAccess() {
   const qc = useQueryClient()
   return useMutation({

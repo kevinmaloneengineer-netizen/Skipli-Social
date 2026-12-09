@@ -1,3 +1,4 @@
+import { TZDate } from '@date-fns/tz'
 import { addDays, differenceInCalendarDays, format, parseISO, startOfDay } from 'date-fns'
 import { ApiError, type SocialApi } from '../client'
 import type {
@@ -22,6 +23,7 @@ import { defaultOptions, PLATFORM_RULES, validateForPlatform } from '@/domain/pl
 import { canPublishDirectly, canManageWorkspace, isReviewer } from '@/domain/permissions'
 import { resolvePlaceholders } from '@/domain/placeholders'
 import { nextOccurrence } from '@/domain/recurrence'
+import { zoned } from '@/lib/zone'
 import { createSeed, DB_VERSION, fakeMetrics, seeded, type Db } from './seed'
 import { postTitle } from '@/domain/posts'
 import { writeCaptions } from './ai'
@@ -205,7 +207,7 @@ export class MockSocialApi implements SocialApi {
         failed++
         return { ...t, status: 'failed', error }
       }
-      const publishedAt = at.toISOString()
+      const publishedAt = new Date(+at).toISOString()
       return {
         ...t,
         status: 'published',
@@ -219,6 +221,16 @@ export class MockSocialApi implements SocialApi {
     post.updatedAt = nowIso()
     post.activity.push(this.event(failed ? 'failed' : 'published', failed ? `${failed} of ${post.targets.length} accounts failed` : undefined, null))
     if (failed) this.notify('publish_failed', `A post failed on ${failed} account${failed > 1 ? 's' : ''}: "${this.snippet(post)}"`, { postId: post.id })
+  }
+
+  /** A time as the restaurant's clock shows it (repeats, placeholders and day buckets follow its zone, not the server's). */
+  private local(t: string | number | Date): Date {
+    const ms = typeof t === 'string' ? Date.parse(t) : +t
+    try {
+      return new TZDate(ms, this.db.restaurant.timezone)
+    } catch {
+      return new Date(ms)
+    }
   }
 
   /** Resolve {{placeholders}} in what actually goes out. */
@@ -235,14 +247,14 @@ export class MockSocialApi implements SocialApi {
     for (const post of this.db.posts) {
       while (post.status === 'scheduled' && post.scheduledAt && parseISO(post.scheduledAt) <= now) {
         changed = true
-        const at = parseISO(post.scheduledAt)
+        const at = this.local(post.scheduledAt)
         const next = post.recurrence ? nextOccurrence(at, post.recurrence) : null
         if (next) {
           // Publish a copy for this occurrence, keep the recurring post for the next one.
           const child: Post = { ...clone(this.resolveForPublish(post, at)), id: uid('post'), recurrence: null, recurrenceParentId: post.id, activity: [] }
           this.publish(child, at)
           children.push(child)
-          post.scheduledAt = next.toISOString()
+          post.scheduledAt = new Date(+next).toISOString()
         } else {
           const resolved = this.resolveForPublish(post, at)
           post.caption = resolved.caption
@@ -604,10 +616,10 @@ export class MockSocialApi implements SocialApi {
         if (!paused && post.scheduledAt && parseISO(post.scheduledAt) < new Date()) {
           // Paused past its slot: move recurring posts to their next slot, others need a new time.
           if (post.recurrence) {
-            let next: Date | null = parseISO(post.scheduledAt)
+            let next: Date | null = this.local(post.scheduledAt)
             while (next && next < new Date()) next = nextOccurrence(next, post.recurrence)
             if (!next) throw new ApiError('This recurring post has no upcoming dates left.', 'invalid')
-            post.scheduledAt = next.toISOString()
+            post.scheduledAt = new Date(+next).toISOString()
           } else throw new ApiError('Its scheduled time has passed. Edit the post to pick a new time.', 'invalid')
         }
         post.status = paused ? 'paused' : 'scheduled'
@@ -763,11 +775,11 @@ export class MockSocialApi implements SocialApi {
         if (!acc) throw new ApiError('Account not found', 'not_found')
         const rand = seeded(accountId + rangeDays)
         const base = acc.followers || 1800
-        const today = startOfDay(new Date())
+        const today = startOfDay(this.local(Date.now()))
         const posts = this.db.posts.filter((p) => p.targets.some((t) => t.accountId === accountId && t.status === 'published'))
         const series = Array.from({ length: rangeDays }, (_, i) => {
           const date = addDays(today, i - rangeDays + 1)
-          const postBoost = posts.some((p) => p.targets.some((t) => t.accountId === accountId && t.publishedAt && differenceInCalendarDays(parseISO(t.publishedAt), date) === 0)) ? 1.8 : 1
+          const postBoost = posts.some((p) => p.targets.some((t) => t.accountId === accountId && t.publishedAt && differenceInCalendarDays(this.local(t.publishedAt), date) === 0)) ? 1.8 : 1
           const weekend = [5, 6].includes(date.getDay()) ? 1.25 : 1
           const reach = Math.round(base * (0.04 + rand() * 0.05) * postBoost * weekend)
           return {
@@ -933,7 +945,7 @@ function answerChat(input: string, db: Db): ChatMessage {
       .sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!))
       .slice(0, 4)
     if (!next.length) return reply('Nothing is scheduled yet. A good rhythm for a restaurant is 3–4 posts a week.', [{ label: 'Plan a post', to: '/posts/new' }])
-    return reply(`Coming up next:\n${next.map((p) => `• ${format(parseISO(p.scheduledAt!), 'EEE, MMM d · h:mm a')}: ${title(p)}`).join('\n')}`, [
+    return reply(`Coming up next:\n${next.map((p) => `• ${format(zoned(p.scheduledAt!), 'EEE, MMM d · h:mm a')}: ${title(p)}`).join('\n')}`, [
       { label: 'Open calendar', to: '/calendar' },
     ])
   }

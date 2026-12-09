@@ -31,9 +31,9 @@ async function write(code: string, v: { count: number; until: number } | null) {
 
 export const pinGuard = {
   /** Throws while the link is paused. */
-  async check(code: string) {
+  async check(code: string, lockedMessage = LOCKED) {
     const s = await read(code)
-    if (s.until > Date.now()) throw new ApiError(LOCKED, 'locked')
+    if (s.until > Date.now()) throw new ApiError(lockedMessage, 'locked')
   },
   /** Records a wrong PIN; returns how many tries are left (0 = now paused). */
   async fail(code: string) {

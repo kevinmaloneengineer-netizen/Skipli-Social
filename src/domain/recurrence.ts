@@ -1,9 +1,10 @@
-import { addDays, addMonths, addWeeks, endOfDay, parseISO } from 'date-fns'
+import { addDays, addMonths, addWeeks, endOfDay } from 'date-fns'
+import { fromLocal, iso, zoned } from '@/lib/zone'
 import type { Post, Recurrence } from '@/api/types'
 
 export function nextOccurrence(at: Date, r: Recurrence): Date | null {
   const next = r.frequency === 'daily' ? addDays(at, 1) : r.frequency === 'weekly' ? addWeeks(at, 1) : addMonths(at, 1)
-  if (r.until && next > endOfDay(parseISO(r.until))) return null
+  if (r.until && next > endOfDay(fromLocal(r.until))) return null
   return next
 }
 
@@ -19,7 +20,7 @@ export interface CalendarEntry {
 export function toCalendarEntries(posts: Post[], from: Date, to: Date): CalendarEntry[] {
   const entries: CalendarEntry[] = []
   for (const post of posts) {
-    const at = post.scheduledAt ? parseISO(post.scheduledAt) : publishedAt(post) ?? parseISO(post.updatedAt)
+    const at = post.scheduledAt ? zoned(post.scheduledAt) : publishedAt(post) ?? zoned(post.updatedAt)
     if (at >= from && at <= to) entries.push({ post, at, isRepeat: false, key: post.id })
     if (post.recurrence && post.scheduledAt && (post.status === 'scheduled' || post.status === 'paused')) {
       let cursor: Date | null = at
@@ -27,7 +28,7 @@ export function toCalendarEntries(posts: Post[], from: Date, to: Date): Calendar
       while (cursor && guard++ < 400) {
         cursor = nextOccurrence(cursor, post.recurrence)
         if (!cursor || cursor > to) break
-        if (cursor >= from) entries.push({ post, at: cursor, isRepeat: true, key: `${post.id}@${cursor.toISOString()}` })
+        if (cursor >= from) entries.push({ post, at: cursor, isRepeat: true, key: `${post.id}@${iso(cursor)}` })
       }
     }
   }
@@ -36,12 +37,12 @@ export function toCalendarEntries(posts: Post[], from: Date, to: Date): Calendar
 
 export function publishedAt(post: Post): Date | null {
   const times = post.targets.map((t) => t.publishedAt).filter(Boolean) as string[]
-  return times.length ? parseISO(times.sort()[0]) : null
+  return times.length ? zoned(times.sort()[0]) : null
 }
 
 /** The date a post is "about": scheduled time, publish time, or last edit. */
 export function postDate(post: Post): Date {
-  return post.scheduledAt ? parseISO(post.scheduledAt) : publishedAt(post) ?? parseISO(post.updatedAt)
+  return post.scheduledAt ? zoned(post.scheduledAt) : publishedAt(post) ?? zoned(post.updatedAt)
 }
 
 export const RECURRENCE_LABELS: Record<Recurrence['frequency'], string> = {

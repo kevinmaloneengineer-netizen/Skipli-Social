@@ -1,6 +1,8 @@
-import { format, formatDistanceToNowStrict, isToday, isTomorrow, isYesterday, parseISO } from 'date-fns'
+import { format, formatDistanceToNowStrict, isToday, isTomorrow, isYesterday } from 'date-fns'
+import { now, zoned } from './zone'
 
-export const toDate = (d: string | Date) => (typeof d === 'string' ? parseISO(d) : d)
+/** In the restaurant's time zone (see ./zone). */
+export const toDate = (d: string | Date) => zoned(d)
 
 export function formatWhen(d: string | Date): string {
   const date = toDate(d)
@@ -8,7 +10,7 @@ export function formatWhen(d: string | Date): string {
   if (isToday(date)) return `Today, ${time}`
   if (isTomorrow(date)) return `Tomorrow, ${time}`
   if (isYesterday(date)) return `Yesterday, ${time}`
-  return format(date, date.getFullYear() === new Date().getFullYear() ? 'EEE, MMM d · h:mm a' : 'MMM d, yyyy · h:mm a')
+  return format(date, date.getFullYear() === now().getFullYear() ? 'EEE, MMM d · h:mm a' : 'MMM d, yyyy · h:mm a')
 }
 
 export const formatTime = (d: string | Date) => format(toDate(d), 'h:mm a')

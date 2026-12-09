@@ -6,6 +6,11 @@
  *   GET  /api/access/lookup?code=…   who an access link is for (public)
  *   POST /api/access/redeem    { code, pin } → signs in (public)
  *   POST /api/access/signout
+ *   POST /api/login/signin     { email, password } → signs in (public; owners and managers who set it up)
+ *   POST /api/login/reset      { email } → password-reset email (public)
+ *   GET  /api/login/status     this member's email sign-in, if any (signed in)
+ *   POST /api/login/setup      { email, password } (signed in, owners and managers)
+ *   POST /api/login/remove     (signed in)
  *
  * The same app logic as the browser demo (src/api/mock/mockApi.ts) runs here, per
  * restaurant, against Firestore. The browser never says who it is: the signed cookie does.
@@ -13,6 +18,7 @@
 import { ApiError } from '../src/api/client'
 import type { MockSocialApi } from '../src/api/mock/mockApi'
 import type { MediaAsset } from '../src/api/types'
+import { accountsAvailable, attemptKey, loginFor, loginOfMember, removeLogin, sendPasswordReset, setUpLogin, verifyPassword } from './auth/accounts'
 import { storeMediaFile, UPLOAD_LIMIT } from './data/media'
 import { pinGuard } from './data/pinGuard'
 import { withRestaurant } from './data/restaurants'
@@ -40,7 +46,7 @@ const json = (status: number, data: unknown, headers: Record<string, string> = {
 
 const fail = (e: unknown, request: Request) => {
   if (e instanceof ApiError) {
-    const status = e.code === 'unauthenticated' ? 401 : e.code === 'forbidden' ? 403 : e.code === 'not_found' ? 404 : e.code === 'locked' ? 429 : 400
+    const status = e.code === 'unauthenticated' ? 401 : e.code === 'forbidden' ? 403 : e.code === 'not_found' ? 404 : e.code === 'locked' ? 429 : e.code === 'conflict' ? 409 : e.code === 'unavailable' ? 503 : 400
     return json(status, { error: e.message, code: e.code }, status === 401 ? { 'set-cookie': clearSessionCookie(request) } : {})
   }
   console.error('[api]', e)
@@ -57,13 +63,19 @@ async function body(request: Request, limit = 1024 * 1024): Promise<any> {
   }
 }
 
-/** Runs `fn` as the signed-in member, after checking their access link still works. */
+/** Runs `fn` as the signed-in member, after checking their access link (or email sign-in) still works. */
 async function signedIn<T>(request: Request, fn: (core: MockSocialApi, s: SessionData) => Promise<T> | T): Promise<T> {
   const s = readSession(request)
   if (!s) throw new ApiError('Please sign in with your access link.', 'unauthenticated')
+  if (s.a) {
+    const login = await loginFor(s.a)
+    if (!login || login.restaurantId !== s.r || login.userId !== s.u) throw new ApiError('Email sign-in was turned off for your account. Sign in again.', 'unauthenticated')
+  }
   return withRestaurant(s.r, (core) => {
-    const link = core.activeLink(s.l)
-    if (!link || link.userId !== s.u) throw new ApiError('Your access link was turned off or replaced. Ask the owner for a new one.', 'unauthenticated')
+    if (!s.a) {
+      const link = core.activeLink(s.l)
+      if (!link || link.userId !== s.u) throw new ApiError('Your access link was turned off or replaced. Ask the owner for a new one.', 'unauthenticated')
+    }
     core.actAs(s.u)
     return fn(core, s)
   })
@@ -135,6 +147,58 @@ export async function handleApi(path: string, request: Request): Promise<Respons
       await pinGuard.clear(code)
       const { session, linkId } = signedIn
       return json(200, session, { 'set-cookie': sessionCookie(request, { r: restaurantId, u: session.user.id, l: linkId }) })
+    }
+
+    if (path === 'login/signin' && request.method === 'POST') {
+      const { email, password } = await body(request)
+      const key = attemptKey(email)
+      const LOCKED = 'Too many wrong passwords. Try again in 10 minutes or reset your password.'
+      await pinGuard.check(key, LOCKED)
+      let uid: string
+      try {
+        uid = await verifyPassword(email, password)
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.code !== 'wrong_password') throw e
+        const left = await pinGuard.fail(key)
+        throw left ? e : new ApiError(LOCKED, 'locked')
+      }
+      await pinGuard.clear(key)
+      const login = await loginFor(uid)
+      if (!login) throw new ApiError('This account isn’t linked to a restaurant in Skipli Social yet. Open your access link once and turn on email sign-in in Settings.', 'not_found')
+      const session = await withRestaurant(login.restaurantId, (core) => {
+        core.actAs(login.userId)
+        return core.session.get()
+      })
+      return json(200, session, { 'set-cookie': sessionCookie(request, { r: login.restaurantId, u: login.userId, l: '', a: uid }) })
+    }
+
+    if (path === 'login/reset' && request.method === 'POST') {
+      const { email } = await body(request)
+      await sendPasswordReset(email)
+      return json(200, { ok: true })
+    }
+
+    if (path === 'login/status' && request.method === 'GET') {
+      const s = await signedIn(request, (_core, s) => s)
+      const login = await loginOfMember(s.r, s.u)
+      return json(200, { available: accountsAvailable(), email: login?.email ?? null })
+    }
+
+    if (path === 'login/setup' && request.method === 'POST') {
+      const { email, password } = await body(request)
+      const s = await signedIn(request, async (core, s) => {
+        const me = await core.session.get()
+        if (me.user.role === 'staff') throw new ApiError('Email sign-in is for owners and managers. Staff use their link and PIN.', 'forbidden')
+        return s
+      })
+      return json(200, await setUpLogin(s.r, s.u, email, password))
+    }
+
+    if (path === 'login/remove' && request.method === 'POST') {
+      const s = await signedIn(request, (_core, s) => s)
+      await removeLogin(s.r, s.u)
+      // Signed in with that email? That session ends too.
+      return json(200, { ok: true }, s.a ? { 'set-cookie': clearSessionCookie(request) } : {})
     }
 
     if (path === 'access/signout' && request.method === 'POST') return json(200, { ok: true }, { 'set-cookie': clearSessionCookie(request) })

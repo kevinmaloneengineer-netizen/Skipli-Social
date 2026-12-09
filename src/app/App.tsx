@@ -22,6 +22,7 @@ import { GiveAccessPage } from '@/features/team/GiveAccessPage'
 import { MemberAccessPage } from '@/features/team/MemberAccessPage'
 import { JoinPage } from '@/features/team/JoinPage'
 import { SignedOutPage } from '@/features/team/SignedOutPage'
+import { LoginPage } from '@/features/team/LoginPage'
 import { NotFound } from './NotFound'
 
 const queryClient = new QueryClient({
@@ -36,6 +37,7 @@ const router = createBrowserRouter(
     // Public: team members open their access link here (no app chrome).
     { path: 'join/:code', element: <JoinPage /> },
     { path: 'signed-out', element: <SignedOutPage /> },
+    { path: 'login', element: <LoginPage /> },
     {
       element: <AppLayout />,
       children: [

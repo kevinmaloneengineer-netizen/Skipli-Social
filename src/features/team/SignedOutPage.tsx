@@ -1,5 +1,6 @@
 import { KeyRound } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { loginAvailable } from '@/api/hooks'
 import { Logo } from '@/components/Logo'
 
 /** Shown when there's no session (real backend): people get in through their access link. */
@@ -16,6 +17,11 @@ export function SignedOutPage() {
           <KeyRound className="mx-auto size-7 text-ink-subtle" />
           <h1 className="mt-3 text-lg font-semibold">Open your access link to sign in</h1>
           <p className="mt-1 text-sm text-ink-muted">{reason ?? 'Use the link and PIN the owner sent you. Lost them? Ask the owner to make you a new one in Team & access.'}</p>
+          {loginAvailable && (
+            <Link to="/login" className="mt-6 inline-flex h-10 w-full items-center justify-center rounded-xl border border-line text-sm font-medium hover:bg-sunken">
+              Owner or manager? Sign in with email
+            </Link>
+          )}
         </div>
       </div>
     </div>

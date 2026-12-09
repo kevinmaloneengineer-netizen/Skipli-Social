@@ -13,6 +13,7 @@ import { isReviewer } from '@/domain/permissions'
 import { postTitle } from '@/domain/posts'
 import { toCalendarEntries } from '@/domain/recurrence'
 import { compact, formatTime, pluralize } from '@/lib/format'
+import { now as zonedNow } from '@/lib/zone'
 
 function greeting() {
   const h = new Date().getHours()
@@ -35,7 +36,7 @@ export function OverviewPage() {
   const expired = accounts.filter((a) => a.status === 'expired')
   const drafts = all.filter((p) => p.status === 'draft' && p.createdBy === me).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
-  const now = new Date()
+  const now = zonedNow()
   const upcoming = toCalendarEntries(
     all.filter((p) => p.status === 'scheduled' || p.status === 'awaiting_approval'),
     now,

@@ -1,4 +1,5 @@
 import { format } from 'date-fns'
+import { now } from '@/lib/zone'
 import type { DynamicSource, Placeholder, Restaurant } from '@/api/types'
 
 export const DYNAMIC_SOURCES: { value: DynamicSource; label: string }[] = [
@@ -29,7 +30,7 @@ function dynamicValue(source: string, restaurant: Restaurant, at: Date): string 
 }
 
 /** Replace {{key}} with each placeholder's value. Unknown keys are left as-is. */
-export function resolvePlaceholders(text: string, placeholders: Placeholder[], restaurant: Restaurant, at: Date = new Date()): string {
+export function resolvePlaceholders(text: string, placeholders: Placeholder[], restaurant: Restaurant, at: Date = now()): string {
   return text.replace(PLACEHOLDER_PATTERN, (match, key: string) => {
     const p = placeholders.find((x) => x.key === key)
     if (!p) return match

@@ -67,6 +67,17 @@ export function createHttpApi(): HttpSocialApi {
         return session
       },
     },
+    login: {
+      signIn: async (email, password) => {
+        const session = await call<Awaited<ReturnType<SocialApi['session']['get']>>>('login/signin', { body: { email, password } })
+        signedOutShown = false
+        return session
+      },
+      resetPassword: (email) => call('login/reset', { body: { email } }),
+      status: () => call('login/status', { method: 'GET' }),
+      setUp: (email, password) => call('login/setup', { body: { email, password } }),
+      remove: () => call('login/remove'),
+    },
     accounts: group('accounts', ['list', 'authorize', 'connect', 'reconnect', 'disconnect']),
     posts: group('posts', ['list', 'get', 'create', 'update', 'remove', 'duplicate', 'approve', 'requestChanges', 'retry', 'setPaused', 'cancel']),
     campaigns: group('campaigns', ['list', 'create', 'update', 'remove']),

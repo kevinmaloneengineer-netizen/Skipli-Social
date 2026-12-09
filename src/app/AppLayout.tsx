@@ -28,7 +28,7 @@ import {
 import { useAccounts, useNotifications, usePosts, useSession, useSettings, useSignOut, useSwitchUser, useUsers } from '@/api/hooks'
 import { API_MODE } from '@/api'
 import { Button, IconButton } from '@/components/ui/Button'
-import { Avatar } from '@/components/ui/Misc'
+import { Avatar, PageLoader } from '@/components/ui/Misc'
 import { MenuDivider, Popover } from '@/components/ui/Popover'
 import { useToast } from '@/components/ui/Toast'
 import { isReviewer } from '@/domain/permissions'
@@ -36,6 +36,7 @@ import { Logo } from '@/components/Logo'
 import { NotificationsPanel } from '@/features/notifications/NotificationsPanel'
 import { AssistantWidget } from '@/features/assistant/AssistantWidget'
 import { ChatProvider } from '@/features/assistant/ChatProvider'
+import { setZone } from '@/lib/zone'
 
 interface NavItem {
   to: string
@@ -58,6 +59,10 @@ export function AppLayout() {
     })
   const location = useLocation()
   const navigate = useNavigate()
+  const { data: session } = useSession()
+  // Dates everywhere are shown in the restaurant's time zone; pages wait for it.
+  const timeZone = session?.restaurant.timezone
+  setZone(timeZone)
   useEffect(() => setMobileNav(false), [location.pathname])
   // Real backend: no session (or access turned off) → the signed-out page.
   useEffect(() => {
@@ -99,7 +104,7 @@ export function AppLayout() {
         )}
 
         <main className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-16 sm:px-6 lg:px-8 lg:pt-8">
-          <Outlet />
+          {session ? <Outlet key={timeZone} /> : <PageLoader />}
         </main>
         <AssistantWidget />
       </div>

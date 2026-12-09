@@ -12,7 +12,7 @@ export async function toRequest(req: IncomingMessage): Promise<Request> {
     chunks.push(c as Buffer)
   }
   const headers = new Headers()
-  for (const k of ['content-type', 'cookie', 'x-forwarded-proto']) if (req.headers[k]) headers.set(k, String(req.headers[k]))
+  for (const k of ['content-type', 'cookie', 'x-forwarded-proto', 'authorization']) if (req.headers[k]) headers.set(k, String(req.headers[k]))
   const proto = String(req.headers['x-forwarded-proto'] ?? 'http').split(',')[0]
   return new Request(`${proto}://${req.headers.host ?? 'localhost'}${req.url}`, {
     method: req.method,

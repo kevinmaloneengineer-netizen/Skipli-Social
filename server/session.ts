@@ -1,7 +1,7 @@
 /**
- * Sign-in session: an HttpOnly cookie holding { restaurant, user, access link }, signed
- * with SESSION_SECRET. Turning off or renewing a member's link ends their session,
- * because every request checks the link still exists.
+ * Sign-in session: an HttpOnly cookie holding { restaurant, user, access link or sign-in
+ * account }, signed with SESSION_SECRET. Turning off or renewing a member's link (or
+ * removing their email sign-in) ends their session, because every request checks it.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 
@@ -10,8 +10,10 @@ export interface SessionData {
   r: string
   /** user id */
   u: string
-  /** access link id */
+  /** access link id ('' when signed in with email + password) */
   l: string
+  /** sign-in account id (Firebase Auth uid) when signed in with email + password */
+  a?: string
 }
 
 const COOKIE = 'skipli_session'
@@ -43,7 +45,7 @@ export function readSession(request: Request): SessionData | null {
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as SessionData & { exp: number }
-    return data.exp > Date.now() / 1000 ? { r: data.r, u: data.u, l: data.l } : null
+    return data.exp > Date.now() / 1000 ? { r: data.r, u: data.u, l: data.l ?? '', ...(data.a ? { a: data.a } : {}) } : null
   } catch {
     return null
   }

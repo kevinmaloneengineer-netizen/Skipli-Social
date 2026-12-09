@@ -1,9 +1,10 @@
 import clsx from 'clsx'
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
-import { Bot, Braces, CheckCircle2, FileText, Info, Loader2, LockKeyhole, Pencil, Plus, Trash2, UserCheck, Users } from 'lucide-react'
+import { Bot, Braces, CheckCircle2, FileText, Info, KeyRound, Loader2, LockKeyhole, Pencil, Plus, Trash2, UserCheck, Users } from 'lucide-react'
 import { TeamSection } from '@/features/team/TeamSection'
-import { useSession, useSettings, useUpdateSettings, useUsers } from '@/api/hooks'
+import { SignInSection } from '@/features/team/SignInSection'
+import { loginAvailable, useSession, useSettings, useUpdateSettings, useUsers } from '@/api/hooks'
 import type { Placeholder, Settings } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Switch, Textarea } from '@/components/ui/Field'
@@ -22,14 +23,18 @@ const SECTIONS = [
   { id: 'placeholders', label: 'Placeholders', icon: Braces, description: 'Auto-filled details' },
   { id: 'reviewers', label: 'Approval reviewers', icon: UserCheck, description: 'Who approves posts' },
   { id: 'team', label: 'Team & access', icon: Users, description: 'Give staff a link and PIN' },
+  { id: 'sign-in', label: 'Your sign-in', icon: KeyRound, description: 'Email and password' },
 ] as const
 
 export function SettingsPage() {
   const { section = 'ai' } = useParams()
   const { data: settings } = useSettings()
+  const { data: session } = useSession()
   const update = useUpdateSettings()
   const toast = useToast()
-  if (!SECTIONS.some((s) => s.id === section)) return <Navigate to="/settings/ai" replace />
+  // Email sign-in: real backend only, owners and managers.
+  const sections = SECTIONS.filter((s) => s.id !== 'sign-in' || (loginAvailable && session?.user.role !== 'staff'))
+  if (!sections.some((s) => s.id === section)) return <Navigate to="/settings/ai" replace />
 
   const save = (patch: Partial<Settings>) => update.mutate(patch, { onError: (e) => toast.error(errorMessage(e)) })
 
@@ -54,7 +59,7 @@ export function SettingsPage() {
       />
       <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Settings sections">
-          {SECTIONS.map((s) => (
+          {sections.map((s) => (
             <NavLink
               key={s.id}
               to={`/settings/${s.id}`}
@@ -81,6 +86,8 @@ export function SettingsPage() {
             <PlaceholdersSection settings={settings} />
           ) : section === 'team' ? (
             <TeamSection />
+          ) : section === 'sign-in' ? (
+            <SignInSection />
           ) : (
             <ReviewersSection settings={settings} save={save} />
           )}

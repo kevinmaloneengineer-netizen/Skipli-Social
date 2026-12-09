@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { useState } from 'react'
 import { format, parseISO } from 'date-fns'
+import { now } from '@/lib/zone'
 import { useCampaignActions } from '@/api/hooks'
 import type { Campaign, CampaignInput } from '@/api/types'
 import { Button } from '@/components/ui/Button'
@@ -12,7 +13,7 @@ import { CAMPAIGN_COLORS } from '@/components/PostCard'
 export type CampaignPhase = 'current' | 'upcoming' | 'past'
 
 export function campaignPhase(c: Campaign): CampaignPhase {
-  const today = format(new Date(), 'yyyy-MM-dd')
+  const today = format(now(), 'yyyy-MM-dd')
   if (c.endDate < today) return 'past'
   if (c.startDate > today) return 'upcoming'
   return 'current'
@@ -23,7 +24,7 @@ export const campaignRange = (c: Campaign) => `${format(parseISO(c.startDate), '
 /** Small create/edit form: a centered dialog is right for 4 short fields. */
 export function CampaignModal({ campaign, onClose, onSaved }: { campaign: Campaign | 'new' | null; onClose: () => void; onSaved?: (c: Campaign) => void }) {
   const isNew = campaign === 'new'
-  const today = format(new Date(), 'yyyy-MM-dd')
+  const today = format(now(), 'yyyy-MM-dd')
   const initial: CampaignInput =
     campaign && campaign !== 'new'
       ? { name: campaign.name, description: campaign.description, colorIndex: campaign.colorIndex, startDate: campaign.startDate, endDate: campaign.endDate }

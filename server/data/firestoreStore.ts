@@ -103,6 +103,12 @@ export function createFirestoreStore(): RestaurantStore {
       })
     },
 
+    async listRestaurants() {
+      // select() with no fields: ids only, no document data.
+      const snap = await fs.collection('restaurants').select().get()
+      return snap.docs.map((d) => d.id)
+    },
+
     async findLink(code) {
       const snap = await fs.collection('accessLinks').where('code', '==', code).limit(1).get()
       return snap.empty ? null : { restaurantId: snap.docs[0].get('restaurantId') as string }

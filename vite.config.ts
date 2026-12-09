@@ -8,7 +8,7 @@ import { apiRoutes } from './server/vitePlugin'
 const SERVER_ENV = [
   'GEMINI_API_KEY', 'GROQ_API_KEY', 'GEMINI_MODEL', 'GROQ_MODEL',
   'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_REDIRECT_URI',
-  'FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_STORAGE_BUCKET', 'SESSION_SECRET',
+  'FIREBASE_SERVICE_ACCOUNT', 'FIREBASE_STORAGE_BUCKET', 'SESSION_SECRET', 'CRON_SECRET', 'FIREBASE_WEB_API_KEY',
 ]
 
 // VITE_BASE_PATH lets the app be served under a sub-path (e.g. /social/)
@@ -26,7 +26,7 @@ export default defineConfig(({ mode, isSsrBuild }) => {
     preview: { port: 3300 },
     // `vite build --ssr`: the Node server for Heroku (server/main.ts), the Vercel function (server/vercel.ts) and the bootstrap script.
     build: isSsrBuild
-      ? { outDir: 'dist-server', emptyOutDir: true, copyPublicDir: false, rollupOptions: { input: { main: 'server/main.ts', bootstrap: 'server/bootstrap.ts', vercel: 'server/vercel.ts' } } }
+      ? { outDir: 'dist-server', emptyOutDir: true, copyPublicDir: false, rollupOptions: { input: { main: 'server/main.ts', bootstrap: 'server/bootstrap.ts', vercel: 'server/vercel.ts', publishDue: 'server/jobs/publishDueCli.ts' } } }
       : undefined,
   }
 })

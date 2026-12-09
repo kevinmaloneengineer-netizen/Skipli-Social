@@ -229,7 +229,7 @@ function TemplateEditor({ template, defaultCategory, onClose }: { template: Capt
             minRows={5}
             placeholder="This weekend only: [dish] for $[price] 🍜 Order at {{order_link}}"
             extraTools={
-              <ToolButton onClick={() => setAi(true)} label="Write with AI" className="text-review-700 hover:bg-review-50 hover:text-review-700">
+              <ToolButton onClick={() => setAi(true)} label="Write with AI" className="ai-rainbow rounded-full! px-3 font-semibold text-ink hover:bg-transparent hover:text-ink hover:brightness-95">
                 <Sparkles className="size-4" /> Write with AI
               </ToolButton>
             }

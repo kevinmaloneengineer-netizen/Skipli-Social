@@ -88,8 +88,29 @@ heroku run node dist-server/bootstrap.js --name "Bluebird Noodle House" --url ht
 
 For Google sign-in, add `https://<app>.herokuapp.com/api/auth/google/callback` to the OAuth client's **Authorized redirect URIs**.
 
+## Scheduled posts (publishing job)
+
+Posts whose time has come are published by `/api/cron/publish-due` (every restaurant), and also by any request to that restaurant.
+
+- Set `CRON_SECRET` (`openssl rand -hex 32`) on the server.
+- **Heroku:** add the Scheduler add-on and run `npm run publish-due` every 10 minutes.
+- **Vercel:** `vercel.json` runs it once a day (the most the Hobby plan allows). For every few minutes, point a free cron service (e.g. cron-job.org) at `GET https://<app>/api/cron/publish-due` with the header `Authorization: Bearer <CRON_SECRET>`.
+
+## Email sign-in for owners and managers
+
+Staff keep link + PIN. Owners and managers can also sign in at `/login` with email + password (Firebase Authentication):
+
+1. Firebase console → **Authentication** → Get started → Sign-in method → turn on **Email/Password**.
+2. Firebase console → Project settings → General → copy the **Web API key** into `FIREBASE_WEB_API_KEY`.
+3. In the app, Settings → **Your sign-in** → set up email and password.
+
+Password reset emails come from Firebase. If Skipli Now signs in through the same Firebase project, its accounts work here as they are.
+
+## Insights from the platforms
+
+`server/insights/` fetches real numbers (Facebook, Instagram, Threads, TikTok, Google Business). It is **not wired in**: the Insights pages still show sample numbers until accounts are connected for real and the platforms approve read access. `server/insights/index.ts` shows where to plug it in.
+
 ## Not done yet
 
 - **Posting to the platforms for real.** "Publish" still only marks posts as published. Each platform needs its own API work and app review.
-- **Scheduled posts while no one has the app open.** Due posts are published on the next request to that restaurant. A Heroku Scheduler job can trigger this.
-- **Owners sign in with the same link + PIN as staff.** Signing in with the Skipli Now account can replace this later.
+- **Connecting accounts for real** (Facebook, Instagram, Threads, TikTok; Google sign-in works, its locations wait for API approval). Needed before real posting and real insights.

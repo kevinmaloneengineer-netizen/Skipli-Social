@@ -29,6 +29,8 @@ export interface RestaurantStore {
   save(restaurantId: string, before: Db | null, after: Db, rev: number): Promise<number>
   /** Which restaurant an access link belongs to. */
   findLink(code: string): Promise<{ restaurantId: string } | null>
+  /** Every restaurant id (the publishing job walks them). */
+  listRestaurants(): Promise<string[]>
 }
 
 /** Collections of a restaurant, stored one document per item. */

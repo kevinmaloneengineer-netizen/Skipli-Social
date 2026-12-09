@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { now, zoned } from '@/lib/zone'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
@@ -84,7 +85,7 @@ function PostDetails({ post }: { post: Post }) {
     shown?.account ??
     (shown ? { id: shown.target.accountId, platform: shown.target.platform, name: 'Disconnected account', handle: 'account', avatarUrl: null, status: 'expired', connectedAt: '', followers: 0 } : undefined)
   const caption = shown ? shown.target.caption ?? post.caption : post.caption
-  const resolved = settings && session ? resolvePlaceholders(caption, settings.placeholders, session.restaurant, post.scheduledAt ? new Date(post.scheduledAt) : new Date()) : caption
+  const resolved = settings && session ? resolvePlaceholders(caption, settings.placeholders, session.restaurant, post.scheduledAt ? zoned(post.scheduledAt) : now()) : caption
   const reviewer = session && settings ? isReviewer(session.user, settings) : false
   const lastChange = [...post.activity].reverse().find((e) => e.type === 'changes_requested')
   const edit = () => navigate(`/posts/${post.id}/edit`)

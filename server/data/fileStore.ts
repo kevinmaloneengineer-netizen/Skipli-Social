@@ -40,6 +40,14 @@ export function createFileStore(): RestaurantStore {
       await rename(tmp, file(id))
       return next
     },
+    async listRestaurants() {
+      try {
+        const names = await readdir(DIR)
+        return names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))
+      } catch {
+        return []
+      }
+    },
     async findLink(code) {
       let names: string[] = []
       try {

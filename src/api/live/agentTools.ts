@@ -1,9 +1,10 @@
-import { addDays, format, parseISO, subDays } from 'date-fns'
+import { addDays, format, subDays } from 'date-fns'
 import type { AgentToolName } from '../ai-protocol'
 import type { SocialApi } from '../client'
 import type { ChatMessage, Platform, Post, PostStatus } from '../types'
 import { defaultOptions, PLATFORM_RULES } from '@/domain/platforms'
 import { postTitle } from '@/domain/posts'
+import { zoned } from '@/lib/zone'
 
 /**
  * Runs the tools the AI asks for, against the app's own data layer, so the
@@ -17,7 +18,8 @@ export interface ToolOutcome {
 
 type Args = Record<string, unknown>
 const num = (v: unknown, fallback: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback)
-const when = (iso: string | null) => (iso ? format(parseISO(iso), 'EEE, MMM d, h:mm a') : null)
+/** In the restaurant's time zone, like the rest of the app. */
+const when = (iso: string | null) => (iso ? format(zoned(iso), 'EEE, MMM d, h:mm a') : null)
 const STATUS_LINK: Partial<Record<PostStatus, { label: string; to: string }>> = {
   awaiting_approval: { label: 'Open Approvals', to: '/approvals' },
   changes_requested: { label: 'Posts that need changes', to: '/approvals?view=changes_requested' },

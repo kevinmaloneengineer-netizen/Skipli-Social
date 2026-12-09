@@ -15,6 +15,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns'
+import { iso, now } from '@/lib/zone'
 import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, List, Plus, Repeat } from 'lucide-react'
 import { useCampaigns, usePosts, useUsers } from '@/api/hooks'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -32,7 +33,7 @@ type View = 'month' | 'list'
 const isMobile = () => window.matchMedia('(max-width: 767px)').matches
 
 export function CalendarPage() {
-  const [month, setMonth] = useState(() => startOfMonth(new Date()))
+  const [month, setMonth] = useState(() => startOfMonth(now()))
   const [view, setView] = useState<View>(() => (isMobile() ? 'list' : 'month'))
   const [filters, setFilters] = useState<PostFilterValue>(EMPTY_FILTERS)
   const navigate = useNavigate()
@@ -43,8 +44,8 @@ export function CalendarPage() {
   const range = view === 'month' ? { from: gridStart, to: gridEnd } : { from: startOfMonth(month), to: endOfMonth(month) }
 
   const { data: posts, isLoading } = usePosts({
-    from: range.from.toISOString(),
-    to: range.to.toISOString(),
+    from: iso(range.from),
+    to: iso(range.to),
     statuses: filters.statuses.length ? filters.statuses : undefined,
     accountIds: filters.accountIds.length ? filters.accountIds : undefined,
     campaignIds: filters.campaignIds.length ? filters.campaignIds : undefined,
@@ -82,7 +83,7 @@ export function CalendarPage() {
             </IconButton>
           </div>
           <h2 className="min-w-36 text-lg font-semibold">{format(month, 'MMMM yyyy')}</h2>
-          <Button size="sm" onClick={() => setMonth(startOfMonth(new Date()))} disabled={isSameMonth(month, new Date())}>
+          <Button size="sm" onClick={() => setMonth(startOfMonth(now()))} disabled={isSameMonth(month, now())}>
             Today
           </Button>
           <div className="ml-auto">
@@ -181,7 +182,7 @@ function MonthGrid({
   onCreate: (day: Date) => void
 }) {
   const days = eachDayOfInterval({ start, end })
-  const today = startOfDay(new Date())
+  const today = startOfDay(now())
   return (
     <Card className="overflow-hidden">
       <div className="grid grid-cols-7 border-b border-line bg-canvas text-center text-xs font-medium text-ink-muted">
@@ -200,7 +201,7 @@ function MonthGrid({
           const extra = dayEntries.length - visible.length
           return (
             <div
-              key={day.toISOString()}
+              key={iso(day)}
               className={clsx(
                 'group relative flex min-h-32 flex-col gap-1 border-line p-1.5',
                 i % 7 !== 6 && 'border-r',

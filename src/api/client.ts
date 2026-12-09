@@ -45,6 +45,18 @@ export interface SocialApi {
     signOut?(): Promise<void>
   }
 
+  /** Real backend only: owners and managers can also sign in with email + password. */
+  login?: {
+    /** Public. */
+    signIn(email: string, password: string): Promise<Session>
+    /** Public: sends a password-reset email (same answer whether or not the email exists). */
+    resetPassword(email: string): Promise<void>
+    /** The signed-in member's email sign-in. `available` = the server has it set up. */
+    status(): Promise<{ available: boolean; email: string | null }>
+    setUp(email: string, password: string): Promise<{ email: string }>
+    remove(): Promise<void>
+  }
+
   /** Team access by link + PIN (owners and managers manage it). */
   access: {
     list(): Promise<AccessLink[]>

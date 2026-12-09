@@ -9,10 +9,12 @@
     "start": "node dist-server/main.js",
     "start:local": "node --env-file-if-exists=.env.local dist-server/main.js",
     "bootstrap": "vite build --ssr --logLevel warn && node --env-file-if-exists=.env.local dist-server/bootstrap.js",
+    "publish-due": "node --env-file-if-exists=.env.local dist-server/publishDue.js",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@date-fns/tz": "^1.5.0",
     "@fontsource-variable/inter": "^5.3.1",
     "@tanstack/react-query": "^5.108.6",
     "clsx": "^2.1.1",

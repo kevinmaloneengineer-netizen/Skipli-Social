@@ -1,7 +1,8 @@
 import clsx from 'clsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { addHours, format, parseISO, setMinutes, startOfHour } from 'date-fns'
+import { addHours, format, setMinutes, startOfHour } from 'date-fns'
+import { fromLocal, iso, now, zoneLabel, zoned } from '@/lib/zone'
 import { AlertCircle, CalendarClock, CheckCircle2, Eye, FileText, Send, Sparkles, Undo2, Zap } from 'lucide-react'
 import { useAccounts, useCampaigns, useMedia, usePost, useSavePost, useSession, useSettings, useTemplates } from '@/api/hooks'
 import type { Platform, PlatformOptions, PostInput, PostMedia, Recurrence, SaveIntent, SocialAccount } from '@/api/types'
@@ -47,7 +48,7 @@ interface Draft {
 }
 
 function nextSlot() {
-  return setMinutes(startOfHour(addHours(new Date(), 1)), 0)
+  return setMinutes(startOfHour(addHours(now(), 1)), 0)
 }
 
 function emptyDraft(): Draft {
@@ -131,7 +132,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
   function initialDraft(): Draft {
     const d = emptyDraft()
     if (existing) {
-      const at = existing.scheduledAt ? parseISO(existing.scheduledAt) : null
+      const at = existing.scheduledAt ? zoned(existing.scheduledAt) : null
       const future = at && at > new Date()
       return {
         ...d,
@@ -155,7 +156,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
     if (date) {
       d.when = 'schedule'
       d.date = date
-      if (date === format(new Date(), 'yyyy-MM-dd')) d.time = format(nextSlot(), 'HH:mm')
+      if (date === format(now(), 'yyyy-MM-dd')) d.time = format(nextSlot(), 'HH:mm')
       else d.time = '11:00'
     }
     d.campaignId = params.get('campaign') ?? ''
@@ -200,7 +201,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
     return t
   }
   const captionFor = (accountId: string) => withDefaults(draft.overrides[accountId] ?? draft.caption)
-  const scheduledAt = draft.when === 'schedule' ? new Date(`${draft.date}T${draft.time}`) : null
+  const scheduledAt = draft.when === 'schedule' ? fromLocal(draft.date, draft.time) : null
 
   // ── validation ─────────────────────────────────────────────────────────
   const issues = useMemo(() => {
@@ -242,7 +243,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
     media: draft.media,
     targets: draft.accountIds.map((id) => ({ accountId: id, caption: draft.overrides[id] !== undefined ? withDefaults(draft.overrides[id]) : null })),
     options: Object.fromEntries(Object.entries(options).filter(([p]) => platforms.includes(p as Platform))),
-    scheduledAt: scheduledAt ? scheduledAt.toISOString() : null,
+    scheduledAt: scheduledAt ? iso(scheduledAt) : null,
     recurrence: draft.repeat !== 'none' && draft.when === 'schedule' ? { frequency: draft.repeat, until: draft.until || null } : null,
     campaignId: draft.campaignId || null,
   })
@@ -326,7 +327,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
       {previewAccount ? (
         <PostPreview
           account={previewAccount}
-          caption={settings && session ? resolvePlaceholders(captionFor(previewAccount.id), settings.placeholders, restaurant, scheduledAt ?? new Date()) : captionFor(previewAccount.id)}
+          caption={settings && session ? resolvePlaceholders(captionFor(previewAccount.id), settings.placeholders, restaurant, scheduledAt ?? now()) : captionFor(previewAccount.id)}
           media={draft.media}
           options={options}
           timeLabel={scheduledAt ? format(scheduledAt, 'MMM d') : 'Just now'}
@@ -453,7 +454,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
                           </div>
                         )}
                       </Popover>
-                      <ToolButton onClick={() => setAiOpen(true)} label="Write with AI" className="text-review-700 hover:bg-review-50 hover:text-review-700">
+                      <ToolButton onClick={() => setAiOpen(true)} label="Write with AI" className="ai-rainbow rounded-full! px-3 font-semibold text-ink hover:bg-transparent hover:text-ink hover:brightness-95">
                         <Sparkles className="size-4" />
                         <span className="hidden sm:inline">Write with AI</span>
                       </ToolButton>
@@ -517,9 +518,9 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
               {draft.when === 'schedule' && (
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Field label="Date">
-                    <Input type="date" value={draft.date} min={format(new Date(), 'yyyy-MM-dd')} onChange={(e) => set('date', e.target.value)} />
+                    <Input type="date" value={draft.date} min={format(now(), 'yyyy-MM-dd')} onChange={(e) => set('date', e.target.value)} />
                   </Field>
-                  <Field label="Time" hint="Your local time">
+                  <Field label="Time" hint={`Restaurant time (${zoneLabel()})`}>
                     <Input type="time" value={draft.time} onChange={(e) => set('time', e.target.value)} step={300} />
                   </Field>
                   <Field label="Repeat">

@@ -1,3 +1,4 @@
+import { TZDate } from '@date-fns/tz'
 import { addDays, format, setHours, setMinutes, startOfDay } from 'date-fns'
 import type {
   AccessLink,
@@ -78,8 +79,10 @@ export function fakeMetrics(seed: string, followers: number, ageDays: number): P
 }
 
 export function createSeed(now = new Date()): Db {
+  // Sample times are wall-clock times at the restaurant (Austin), wherever the seed is made.
+  const local = new TZDate(+now, 'America/Chicago')
   const day = (offset: number, h: number, m = 0) =>
-    setMinutes(setHours(startOfDay(addDays(now, offset)), h), m).toISOString()
+    new Date(+setMinutes(setHours(startOfDay(addDays(local, offset)), h), m)).toISOString()
 
   const restaurant: Restaurant = {
     id: 'rest_bluebird',
