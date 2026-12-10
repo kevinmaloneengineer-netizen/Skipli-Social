@@ -73,7 +73,7 @@ export function OverviewPage() {
       key: 'changes',
       icon: MessageSquareWarning,
       tone: 'warning',
-      title: `${pluralize(sentBack.length, 'post')} need changes`,
+      title: `${pluralize(sentBack.length, 'post')} ${sentBack.length === 1 ? 'needs' : 'need'} changes`,
       body: 'A reviewer left notes on what to fix.',
       to: '/approvals?view=changes_requested',
       cta: 'Fix',

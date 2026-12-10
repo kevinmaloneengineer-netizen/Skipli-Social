@@ -36,7 +36,7 @@ import { AccountAvatar, PlatformIcon } from '@/components/PlatformIcon'
 import { PostPreview } from '@/components/PostPreview'
 import { StatusBadge } from '@/components/StatusBadge'
 import { PLATFORM_RULES } from '@/domain/platforms'
-import { isReviewer } from '@/domain/permissions'
+import { canChangePost, isReviewer } from '@/domain/permissions'
 import { RECURRENCE_LABELS } from '@/domain/recurrence'
 import { resolvePlaceholders } from '@/domain/placeholders'
 import { compact, formatWhen, timeAgo } from '@/lib/format'
@@ -87,6 +87,7 @@ function PostDetails({ post }: { post: Post }) {
   const caption = shown ? shown.target.caption ?? post.caption : post.caption
   const resolved = settings && session ? resolvePlaceholders(caption, settings.placeholders, session.restaurant, post.scheduledAt ? zoned(post.scheduledAt) : now()) : caption
   const reviewer = session && settings ? isReviewer(session.user, settings) : false
+  const mine = session && settings ? canChangePost(session.user, settings, post) : false
   const lastChange = [...post.activity].reverse().find((e) => e.type === 'changes_requested')
   const edit = () => navigate(`/posts/${post.id}/edit`)
 
@@ -124,11 +125,12 @@ function PostDetails({ post }: { post: Post }) {
             <Button icon={<Copy className="size-4" />} onClick={duplicate} loading={actions.duplicate.isPending}>
               Duplicate
             </Button>
-            {isEditable(post) && (
+            {isEditable(post) && mine && (
               <Button variant="primary" icon={<Pencil className="size-4" />} onClick={edit}>
                 Edit post
               </Button>
             )}
+            {mine && (
             <Popover
               align="end"
               trigger={({ toggle }) => (
@@ -161,6 +163,7 @@ function PostDetails({ post }: { post: Post }) {
                 </>
               )}
             </Popover>
+            )}
           </>
         }
       />
@@ -178,9 +181,11 @@ function PostDetails({ post }: { post: Post }) {
                 {users.find((u) => u.id === lastChange.userId)?.name ?? 'A reviewer'} asked for changes
               </div>
               <p className="mt-1.5 text-sm text-ink">“{lastChange.note}”</p>
-              <Button size="sm" variant="primary" className="mt-3" icon={<Pencil className="size-3.5" />} onClick={edit}>
-                Edit and resubmit
-              </Button>
+              {mine && (
+                <Button size="sm" variant="primary" className="mt-3" icon={<Pencil className="size-3.5" />} onClick={edit}>
+                  Edit and resubmit
+                </Button>
+              )}
             </div>
           )}
           <Card className="p-5">

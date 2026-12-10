@@ -390,7 +390,7 @@ function UserMenu({ compact }: { compact?: boolean }) {
                     signOut.mutate(undefined, {
                       onSuccess: () => {
                         close()
-                        navigate('/signed-out', { replace: true, state: { reason: 'You signed out. Open your access link to sign in again.' } })
+                        navigate('/signed-out', { replace: true, state: { reason: 'You signed out. Sign in again with your access link or your email.' } })
                       },
                     })
                   }

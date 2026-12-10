@@ -1,9 +1,12 @@
 import clsx from 'clsx'
-import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createContext, forwardRef, useContext, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 
 const control =
   'w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-subtle transition-colors hover:border-line-strong focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-100 disabled:bg-sunken disabled:text-ink-subtle'
+
+/** The id a Field gives its control, so clicking the label focuses it and screen readers announce it. */
+const FieldId = createContext<string | undefined>(undefined)
 
 export function Field({
   label,
@@ -22,15 +25,17 @@ export function Field({
   className?: string
   htmlFor?: string
 }) {
+  const autoId = useId()
+  const id = htmlFor ?? autoId
   return (
     <div className={clsx('flex flex-col gap-1.5', className)}>
       {label && (
-        <label htmlFor={htmlFor} className="text-[13px] font-medium text-ink">
+        <label htmlFor={id} className="text-[13px] font-medium text-ink">
           {label}
           {optional && <span className="ml-1.5 font-normal text-ink-subtle">Optional</span>}
         </label>
       )}
-      {children}
+      <FieldId.Provider value={id}>{children}</FieldId.Provider>
       {error ? <p className="text-xs text-danger-600">{error}</p> : hint ? <p className="text-xs text-ink-subtle">{hint}</p> : null}
     </div>
   )
@@ -40,20 +45,23 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   { className, invalid, ...rest },
   ref,
 ) {
-  return <input ref={ref} className={clsx(control, 'h-9', invalid && 'border-danger-600', className)} {...rest} />
+  const fieldId = useContext(FieldId)
+  return <input ref={ref} id={fieldId} className={clsx(control, 'h-9', invalid && 'border-danger-600', className)} {...rest} />
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
   { className, ...rest },
   ref,
 ) {
-  return <textarea ref={ref} className={clsx(control, 'min-h-20 resize-y py-2 leading-relaxed', className)} {...rest} />
+  const fieldId = useContext(FieldId)
+  return <textarea ref={ref} id={fieldId} className={clsx(control, 'min-h-20 resize-y py-2 leading-relaxed', className)} {...rest} />
 })
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  const fieldId = useContext(FieldId)
   return (
     <div className={clsx('relative', className)}>
-      <select className={clsx(control, 'h-9 appearance-none pr-9')} {...rest}>
+      <select id={fieldId} className={clsx(control, 'h-9 appearance-none pr-9')} {...rest}>
         {children}
       </select>
       <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-subtle" />

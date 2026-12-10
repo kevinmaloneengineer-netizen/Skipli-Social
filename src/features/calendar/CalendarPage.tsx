@@ -15,7 +15,7 @@ import {
   startOfMonth,
   startOfWeek,
 } from 'date-fns'
-import { iso, now } from '@/lib/zone'
+import { iso, now, zoneLabel } from '@/lib/zone'
 import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, List, Plus, Repeat } from 'lucide-react'
 import { useCampaigns, usePosts, useUsers } from '@/api/hooks'
 import { Button, IconButton } from '@/components/ui/Button'
@@ -124,7 +124,7 @@ function Legend() {
       <span className="flex items-center gap-1.5">
         <Repeat className="size-3" /> Repeating post
       </span>
-      <span className="ml-auto text-ink-subtle">Times shown in your local time</span>
+      <span className="ml-auto text-ink-subtle">Times shown in restaurant time ({zoneLabel()})</span>
     </div>
   )
 }

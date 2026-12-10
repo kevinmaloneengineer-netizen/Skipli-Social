@@ -56,7 +56,7 @@ export function InsightsPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-48" />
           ))}
@@ -66,7 +66,7 @@ export function InsightsPage() {
           <EmptyState icon={<BarChart3 className="size-5" />} title="No channels to show" description="Connect a channel to start seeing insights." />
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((a) => (
             <AccountCard key={a.id} account={a} days={Number(range)} />
           ))}
@@ -113,7 +113,7 @@ export function Delta({ value, suffix = '%' }: { value: number; suffix?: string 
 function AccountCard({ account, days }: { account: SocialAccount; days: number }) {
   const { data } = useInsights(account.id, days)
   return (
-    <Link to={`/insights/${account.id}?range=${days}`} className="group">
+    <Link to={`/insights/${account.id}?range=${days}`} className="group min-w-0">
       <Card className="h-full p-5 transition-shadow group-hover:shadow-pop">
         <div className="flex items-center gap-3">
           <AccountAvatar account={account} size="lg" />

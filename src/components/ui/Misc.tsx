@@ -105,7 +105,7 @@ export function Tabs<T extends string>({
   className?: string
 }) {
   return (
-    <div role="tablist" className={clsx('flex gap-5 border-b border-line', className)}>
+    <div role="tablist" className={clsx('scrollbar-none flex gap-5 overflow-x-auto shadow-[inset_0_-1px_0_var(--color-line)]', className)}>
       {tabs.map((t) => (
         <button
           key={t.value}
@@ -113,7 +113,7 @@ export function Tabs<T extends string>({
           aria-selected={value === t.value}
           onClick={() => onChange(t.value)}
           className={clsx(
-            '-mb-px flex items-center gap-2 border-b-2 pb-2.5 text-sm font-medium transition-colors',
+            'flex shrink-0 items-center gap-2 border-b-2 pb-2.5 text-sm font-medium whitespace-nowrap transition-colors',
             value === t.value ? 'border-brand-600 text-ink' : 'border-transparent text-ink-muted hover:text-ink',
           )}
         >

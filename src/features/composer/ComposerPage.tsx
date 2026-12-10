@@ -21,7 +21,7 @@ import { PageHeader, type Crumb } from '@/components/PageHeader'
 import { CampaignModal } from '@/features/campaigns/CampaignModal'
 import { isEditable, postTitle } from '@/domain/posts'
 import { PLATFORM_RULES, defaultOptions, validateForPlatform } from '@/domain/platforms'
-import { canPublishDirectly } from '@/domain/permissions'
+import { canChangePost, canPublishDirectly } from '@/domain/permissions'
 import { resolvePlaceholders } from '@/domain/placeholders'
 import { RECURRENCE_LABELS } from '@/domain/recurrence'
 import { formatWhen } from '@/lib/format'
@@ -91,6 +91,16 @@ export function ComposerPage() {
         <EmptyState
           title="Published posts can’t be edited"
           description="Social networks don’t allow changing most published posts. Duplicate it to post a new version."
+          action={<Button onClick={() => navigate(`/posts/${existing.id}`)}>View post</Button>}
+        />
+      </Blocked>
+    )
+  if (existing && !canChangePost(session.user, settings, existing))
+    return (
+      <Blocked crumbs={[{ label: 'Posts', to: '/posts' }, { label: postTitle(existing, 40), to: `/posts/${existing.id}` }, { label: 'Edit' }]}>
+        <EmptyState
+          title="This post belongs to a teammate"
+          description="Only the person who wrote it or a reviewer can edit it. Duplicate it to make your own version."
           action={<Button onClick={() => navigate(`/posts/${existing.id}`)}>View post</Button>}
         />
       </Blocked>

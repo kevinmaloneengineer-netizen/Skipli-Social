@@ -20,7 +20,7 @@ import type {
   User,
 } from '../types'
 import { defaultOptions, PLATFORM_RULES, validateForPlatform } from '@/domain/platforms'
-import { canPublishDirectly, canManageWorkspace, isReviewer } from '@/domain/permissions'
+import { canChangePost, canPublishDirectly, canManageWorkspace, isReviewer } from '@/domain/permissions'
 import { resolvePlaceholders } from '@/domain/placeholders'
 import { nextOccurrence } from '@/domain/recurrence'
 import { zoned } from '@/lib/zone'
@@ -162,6 +162,13 @@ export class MockSocialApi implements SocialApi {
   private post(id: ID): Post {
     const p = this.db.posts.find((x) => x.id === id)
     if (!p) throw new ApiError('This post no longer exists.', 'not_found')
+    return p
+  }
+
+  /** A post the signed-in member may change (staff whose posts need approval: only their own). */
+  private ownPost(id: ID): Post {
+    const p = this.post(id)
+    if (!canChangePost(this.me, this.db.settings, p)) throw new ApiError('Only the person who wrote this post or a reviewer can change it.', 'forbidden')
     return p
   }
 
@@ -537,7 +544,7 @@ export class MockSocialApi implements SocialApi {
       }, true),
     update: (id, input, intent) =>
       this.run(() => {
-        const post = this.post(id)
+        const post = this.ownPost(id)
         if (post.status === 'published') throw new ApiError('Published posts can’t be edited. Duplicate it instead.', 'invalid')
         const before = clone(post)
         try {
@@ -551,6 +558,7 @@ export class MockSocialApi implements SocialApi {
       }, true),
     remove: (id) =>
       this.run(() => {
+        this.ownPost(id)
         this.db.posts = this.db.posts.filter((p) => p.id !== id)
         this.db.comments = this.db.comments.filter((c) => c.postId !== id)
       }, true),
@@ -596,6 +604,7 @@ export class MockSocialApi implements SocialApi {
         this.assertReviewer()
         if (!note.trim()) throw new ApiError('Tell your teammate what to change.', 'invalid')
         const post = this.post(id)
+        if (post.status !== 'awaiting_approval') throw new ApiError('This post is not waiting for approval.', 'invalid')
         post.status = 'changes_requested'
         post.activity.push(this.event('changes_requested', note.trim()))
         this.notify('changes_requested', `${this.me.name} asked for changes on "${this.snippet(post)}"`, { postId: post.id, userId: post.createdBy })
@@ -610,7 +619,7 @@ export class MockSocialApi implements SocialApi {
       }, true),
     setPaused: (id, paused) =>
       this.run(() => {
-        const post = this.post(id)
+        const post = this.ownPost(id)
         if (paused && post.status !== 'scheduled') throw new ApiError('Only scheduled posts can be paused.', 'invalid')
         if (!paused && post.status !== 'paused') throw new ApiError('This post is not paused.', 'invalid')
         if (!paused && post.scheduledAt && parseISO(post.scheduledAt) < new Date()) {
@@ -628,7 +637,8 @@ export class MockSocialApi implements SocialApi {
       }, true),
     cancel: (id) =>
       this.run(() => {
-        const post = this.post(id)
+        const post = this.ownPost(id)
+        if (!['scheduled', 'paused', 'awaiting_approval'].includes(post.status)) throw new ApiError('Only posts that haven’t gone out yet can be cancelled.', 'invalid')
         post.status = 'cancelled'
         post.updatedAt = nowIso()
         return post
@@ -813,6 +823,8 @@ export class MockSocialApi implements SocialApi {
       this.run(() => {
         if (patch.reviewerIds && !canManageWorkspace(this.me))
           throw new ApiError('Only owners and managers can change reviewer access.', 'forbidden')
+        if (patch.defaults && patch.defaults.requireApproval !== this.db.settings.defaults.requireApproval && !canManageWorkspace(this.me))
+          throw new ApiError('Only owners and managers can change whether posts need approval.', 'forbidden')
         if (patch.placeholders) {
           const keys = patch.placeholders.map((p) => p.key)
           if (keys.some((k) => !/^[a-z0-9_.-]+$/i.test(k))) throw new ApiError('Keys can use letters, numbers, dots, dashes and underscores.', 'invalid')

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { FileText, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useCampaigns, usePostActions, usePosts, useUsers } from '@/api/hooks'
+import { useCampaigns, usePostActions, usePosts, useSession, useSettings, useUsers } from '@/api/hooks'
+import { canChangePost } from '@/domain/permissions'
 import type { Post, PostStatus } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { SearchInput } from '@/components/ui/Field'
 import { Card, EmptyState, Skeleton, Tabs } from '@/components/ui/Misc'
 import { useConfirm } from '@/components/ui/Confirm'
-import { useToast } from '@/components/ui/Toast'
+import { errorMessage, useToast } from '@/components/ui/Toast'
 import { PostRow } from '@/components/PostCard'
 import { PageHeader } from '@/components/PageHeader'
 import { countFilters, EMPTY_FILTERS, PostFilterBar, type PostFilterValue } from '@/components/PostFilterBar'
@@ -39,6 +40,9 @@ export function PostsPage() {
   const [search, setSearch] = useState('')
   const navigate = useNavigate()
   const { data: users = [] } = useUsers()
+  const { data: session } = useSession()
+  const { data: settings } = useSettings()
+  const canChange = (p: Post) => !!session && !!settings && canChangePost(session.user, settings, p)
   const { data: campaigns = [] } = useCampaigns()
   const { data: all = [] } = usePosts()
   const { data: posts, isLoading } = usePosts({
@@ -103,8 +107,8 @@ export function PostsPage() {
               author={users.find((u) => u.id === p.createdBy)}
               campaign={campaigns.find((c) => c.id === p.campaignId)}
               time={p.status === 'draft' ? `Edited ${timeAgo(p.updatedAt)}` : p.scheduledAt ? formatWhen(p.scheduledAt) : 'No date'}
-              onOpen={() => navigate(p.status === 'draft' ? `/posts/${p.id}/edit` : `/posts/${p.id}`)}
-              trailing={p.status === 'draft' ? <DraftActions post={p} /> : undefined}
+              onOpen={() => navigate(p.status === 'draft' && canChange(p) ? `/posts/${p.id}/edit` : `/posts/${p.id}`)}
+              trailing={p.status === 'draft' && canChange(p) ? <DraftActions post={p} /> : undefined}
             />
           ))}
         </div>
@@ -129,7 +133,7 @@ function DraftActions({ post }: { post: Post }) {
         aria-label="Delete draft"
         className="px-2"
         onClick={async () => {
-          if (await confirm({ title: 'Delete this draft?', confirmLabel: 'Delete', danger: true })) remove.mutate(post.id, { onSuccess: () => toast.success('Draft deleted') })
+          if (await confirm({ title: 'Delete this draft?', confirmLabel: 'Delete', danger: true })) remove.mutate(post.id, { onSuccess: () => toast.success('Draft deleted'), onError: (e) => toast.error(errorMessage(e)) })
         }}
       >
         <Trash2 className="size-4" />
