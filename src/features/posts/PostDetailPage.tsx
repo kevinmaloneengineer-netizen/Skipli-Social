@@ -23,6 +23,7 @@ import {
   Trash2,
   User as UserIcon,
   XCircle,
+  Lightbulb,
 } from 'lucide-react'
 import { useAccountActions, useAccounts, useCampaigns, useComments, usePost, usePostActions, useReplyToComment, useSession, useSettings, useUsers } from '@/api/hooks'
 import type { ActivityEvent, Post, PostMetrics, SocialAccount, User } from '@/api/types'
@@ -286,6 +287,12 @@ function Summary({ post, accounts }: { post: Post; accounts: SocialAccount[] }) 
           {post.targets.length}
         </Meta>
       </dl>
+      {post.source && (
+        <p className="flex items-center gap-2 rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-muted">
+          <Lightbulb className="size-4 shrink-0 text-brand-600" />
+          {post.source.app === 'content' ? 'Idea from Skipli Content' : 'Planned with AI'}: <span className="text-ink">{post.source.title}</span>
+        </p>
+      )}
 
       <div>
         <h3 className="mb-2.5 text-[13px] font-semibold text-ink-muted">Delivery</h3>

@@ -1,5 +1,5 @@
 import { formatInTimeZone } from './time'
-import type { AiContext, AiMessage, CaptionsBody, CaptionsResult, ChatBody, ChatResult } from '../ai-protocol'
+import type { AiContext, AiMessage, CaptionsBody, CaptionsResult, ChatBody, ChatResult, PlanBody, PlanResult, RepliesBody, RepliesResult } from '../ai-protocol'
 import { ApiError, type SocialApi } from '../client'
 import type { ChatMessage } from '../types'
 import { runAgentTool } from './agentTools'
@@ -44,6 +44,20 @@ export class LiveAi implements Pick<SocialApi, 'ai'> {
         }
       }
       return { role: 'assistant', text: 'That took more steps than I can handle at once. Could you ask in a simpler way?', links: dedupe(links), provider }
+    },
+
+    planWeek: async (request) => {
+      const res = await call<PlanResult>('plan', { request, context: await this.context() } satisfies PlanBody)
+      return res.posts
+    },
+
+    suggestReplies: async ({ commentId }) => {
+      const [all, accounts] = await Promise.all([this.data.comments.inbox(), this.data.accounts.list()])
+      const c = all.find((x) => x.id === commentId)
+      if (!c) throw new ApiError('This comment no longer exists.', 'not_found')
+      const platform = accounts.find((a) => a.id === c.accountId)?.platform ?? 'facebook'
+      const body: RepliesBody = { comment: { author: c.author, text: c.text, kind: c.kind ?? 'comment', rating: c.rating, platform }, context: await this.context() }
+      return (await call<RepliesResult>('replies', body)).replies
     },
   }
 

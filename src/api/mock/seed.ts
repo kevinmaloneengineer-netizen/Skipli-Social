@@ -369,6 +369,13 @@ export function createSeed(now = new Date()): Db {
     { id: 'c2', postId: 'post_1', accountId: 'acc_fb', author: 'Rachel Kim', text: 'Are you open on Sundays?', at: day(-16, 13), reply: null },
     { id: 'c3', postId: 'post_4', accountId: 'acc_ig', author: 'jordan_eats', text: 'Can we pre-order the hot pot for Christmas Eve?', at: day(-5, 18), reply: null },
     { id: 'c4', postId: 'post_6', accountId: 'acc_tt', author: 'spicyfoodlover', text: 'that chili oil looks dangerous 🔥🔥', at: day(0, 8), reply: null },
+    { id: 'c5', postId: 'post_4', accountId: 'acc_fb', author: 'Tom Nguyen', text: 'Do you have vegetarian broth for the hot pot?', at: day(-2, 20), reply: null },
+    { id: 'c6', postId: 'post_1', accountId: 'acc_ig', author: 'lamar.lunchclub', text: 'Took the whole office here on Friday. Everyone loved it!', at: day(-1, 12), reply: null },
+    // Google reviews of the restaurant: not under a post.
+    { id: 'r1', postId: null, kind: 'review', rating: 5, accountId: 'acc_gb', author: 'Linda Park', text: 'Rich broth, generous portions and the staff remembered our order from last time. Our new Sunday spot.', at: day(-1, 19), reply: null },
+    { id: 'r2', postId: null, kind: 'review', rating: 2, accountId: 'acc_gb', author: 'Marcus Webb', text: 'Food was good but we waited 40 minutes for a table even with a reservation.', at: day(-3, 21), reply: null },
+    { id: 'r3', postId: null, kind: 'review', rating: 4, accountId: 'acc_gb', author: 'Sofia Alvarez', text: 'Great spring rolls. Parking is tricky at lunch.', at: day(-6, 14), reply: null },
+    { id: 'r4', postId: null, kind: 'review', rating: 5, accountId: 'acc_gb', author: 'Ben Carter', text: 'Best bánh mì in Austin.', at: day(-12, 13), reply: { text: 'Thank you, Ben! Come back soon for the lemongrass chicken one.', at: day(-11, 10) } },
   ]
 
   const notifications: AppNotification[] = [

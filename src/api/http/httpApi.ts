@@ -79,18 +79,19 @@ export function createHttpApi(): HttpSocialApi {
       remove: () => call('login/remove'),
     },
     accounts: group('accounts', ['list', 'authorize', 'connect', 'reconnect', 'disconnect']),
-    posts: group('posts', ['list', 'get', 'create', 'update', 'remove', 'duplicate', 'approve', 'requestChanges', 'retry', 'setPaused', 'cancel']),
+    posts: group('posts', ['list', 'get', 'create', 'update', 'remove', 'duplicate', 'approve', 'requestChanges', 'retry', 'setPaused', 'cancel', 'reschedule']),
     campaigns: group('campaigns', ['list', 'create', 'update', 'remove']),
     media: {
       ...group('media', ['list', 'update', 'remove', 'listFolders', 'saveFolder', 'removeFolder', 'listTags']),
       upload: async (file, folderId) => {
-        const asset = await readAsset(file, 20 * 1024 * 1024)
+        // Vercel refuses request bodies over 4.5 MB, and base64 adds a third: 3 MB is the most that fits.
+        const asset = await readAsset(file, 3 * 1024 * 1024)
         const { url, ...rest } = asset
         return call('media/upload', { body: { ...rest, dataUrl: url, folderId } })
       },
     },
     templates: group('templates', ['list', 'save', 'setArchived', 'remove', 'listCategories', 'saveCategory', 'removeCategory']),
-    comments: group('comments', ['list', 'reply']),
+    comments: group('comments', ['list', 'inbox', 'reply']),
     insights: group('insights', ['account']),
     settings: group('settings', ['get', 'update']),
     notifications: group('notifications', ['list', 'markRead', 'markAllRead']),
@@ -98,6 +99,8 @@ export function createHttpApi(): HttpSocialApi {
     ai: {
       generateCaptions: () => Promise.reject(new ApiError('AI is not set up.', 'ai_error')),
       chat: () => Promise.reject(new ApiError('AI is not set up.', 'ai_error')),
+      planWeek: () => Promise.reject(new ApiError('AI is not set up.', 'ai_error')),
+      suggestReplies: () => Promise.reject(new ApiError('AI is not set up.', 'ai_error')),
     },
     rememberCandidates: (list) => call('rpc', { body: { method: 'rememberCandidates', args: [list] } }),
   }

@@ -6,6 +6,7 @@ import { useSession } from '@/api/hooks'
 import { IconButton } from '@/components/ui/Button'
 import { useChat } from './ChatProvider'
 import { AiMark, ChatInput, ChatThread, PoweredBy } from './ChatParts'
+import { BRAND } from '@/lib/brand'
 
 const SUGGESTIONS = ['What’s waiting for approval?', 'What’s scheduled this week?', 'Write a post about our new matcha latte', 'Give me post ideas']
 
@@ -41,13 +42,13 @@ export function AssistantWidget() {
     <>
       {open && (
         <section
-          aria-label="Skipli AI assistant"
+          aria-label={`${BRAND.ai} assistant`}
           className="fixed inset-x-3 top-16 bottom-20 z-40 flex origin-bottom-right animate-pop flex-col overflow-hidden rounded-2xl bg-surface shadow-pop ring-1 ring-line sm:inset-x-auto sm:top-auto sm:right-5 sm:h-[min(620px,calc(100dvh-7.5rem))] sm:w-[400px]"
         >
           <header className="flex items-center gap-1 border-b border-line py-3 pr-2 pl-4">
             <AiMark className="mr-2 size-9" />
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="font-semibold">Skipli AI</div>
+              <div className="font-semibold">{BRAND.ai}</div>
               <div className="text-xs text-ink-subtle">Your social media assistant</div>
             </div>
             {messages.length > 0 && (
@@ -104,7 +105,7 @@ export function AssistantWidget() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={open ? 'Minimize Skipli AI' : 'Ask Skipli AI'}
+        aria-label={open ? `Minimize ${BRAND.ai}` : `Ask ${BRAND.ai}`}
         className={clsx(
           'fixed right-5 bottom-5 z-40 flex items-center gap-2 rounded-full bg-ink text-white shadow-pop transition-all hover:-translate-y-0.5 hover:bg-ink/90',
           open ? 'size-12 justify-center' : 'h-12 pr-5 pl-2 max-sm:w-12 max-sm:justify-center max-sm:p-0',
@@ -115,7 +116,7 @@ export function AssistantWidget() {
         ) : (
           <>
             <AiMark className="size-8" />
-            <span className="text-sm font-semibold max-sm:hidden">Ask Skipli AI</span>
+            <span className="text-sm font-semibold max-sm:hidden">Ask {BRAND.ai}</span>
           </>
         )}
       </button>

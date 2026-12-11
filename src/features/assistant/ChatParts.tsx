@@ -3,9 +3,10 @@ import { ArrowUp, Sparkles } from 'lucide-react'
 import { forwardRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useChat } from './ChatProvider'
+import { BRAND } from '@/lib/brand'
 
 /** Shown under the chat input. Change it when the real model is wired in. */
-export const POWERED_BY = 'Skipli AI'
+export const POWERED_BY = BRAND.ai
 
 export function AiMark({ className }: { className?: string }) {
   return (
@@ -57,7 +58,7 @@ export function ChatThread({ large }: { large?: boolean }) {
         )
       })}
       {pending && (
-        <div className={clsx('flex', large ? 'gap-3' : 'gap-2.5')} aria-live="polite" aria-label="Skipli AI is typing">
+        <div className={clsx('flex', large ? 'gap-3' : 'gap-2.5')} aria-live="polite" aria-label={`${BRAND.ai} is typing`}>
           <AiMark className={large ? 'size-8' : 'size-7'} />
           <div className="flex items-center gap-1 rounded-2xl rounded-tl-md bg-sunken px-3.5 py-3">
             {[0, 1, 2].map((d) => (

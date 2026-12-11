@@ -1,6 +1,7 @@
 import clsx from 'clsx'
+import { Logo as Mark } from '@/virral/Logo'
 
-/** The Skipli mark. The file lives in public/, so BASE_URL keeps it working under a sub-path. */
+/** The shared mark comes from virral-shared (src/virral/); this only adds the app's default size. */
 export function Logo({ className }: { className?: string }) {
-  return <img src={`${import.meta.env.BASE_URL}skipli-logo.png`} alt="Skipli" className={clsx('shrink-0 object-contain', className ?? 'size-7')} />
+  return <Mark className={clsx('shrink-0', className ?? 'size-7')} />
 }

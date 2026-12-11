@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { canManageWorkspace } from '@/domain/permissions'
 import { AccessShare } from './AccessShare'
 import { ROLE_INFO } from './TeamSection'
+import { BRAND } from '@/lib/brand'
 
 const CRUMBS = [
   { label: 'Settings', to: '/settings' },
@@ -119,7 +120,7 @@ export function GiveAccessPage() {
           </fieldset>
           <p className="flex items-start gap-2 rounded-lg bg-canvas px-3.5 py-3 text-xs text-ink-muted">
             <ShieldCheck className="mt-px size-4 shrink-0 text-success-600" />
-            They only get into Skipli Social. Your Facebook, Instagram, TikTok and Google logins stay with you, and you can turn their access off any time.
+            They only get into {BRAND.full}. Your Facebook, Instagram, TikTok and Google logins stay with you, and you can turn their access off any time.
           </p>
           <div className="flex justify-between gap-3">
             <Button variant="ghost" onClick={() => navigate('/settings/team')}>

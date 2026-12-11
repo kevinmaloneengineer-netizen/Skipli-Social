@@ -152,7 +152,12 @@ export function AccountInsightsPage() {
 
 function PostTableRow({ post, when, m, onOpen }: { post: Post; when: string; m: NonNullable<Post['targets'][number]['metrics']>; onOpen: () => void }) {
   return (
-    <tr onClick={onOpen} className="cursor-pointer hover:bg-canvas">
+    <tr
+      onClick={onOpen}
+      tabIndex={0}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
+      className="cursor-pointer hover:bg-canvas focus-visible:bg-canvas focus-visible:outline-none"
+    >
       <td className="px-4 py-2.5">
         <div className="flex items-center gap-3">
           <PostThumb post={post} className="size-10" />

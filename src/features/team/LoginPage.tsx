@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Field'
 import { errorMessage } from '@/components/ui/Toast'
 import { Logo } from '@/components/Logo'
+import { BRAND } from '@/lib/brand'
 
 /** Public: owners and managers sign in with email + password. Staff use their link + PIN. */
 export function LoginPage() {
@@ -29,7 +30,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <Logo className="size-7" />
-          <span className="text-lg font-semibold">Skipli Social</span>
+          <span className="text-lg font-semibold">{BRAND.full}</span>
         </div>
         <div className="rounded-2xl border border-line bg-surface p-8 shadow-[var(--shadow-card)]">
           {!loginAvailable ? (

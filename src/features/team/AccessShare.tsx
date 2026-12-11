@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { AccessLink } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
+import { BRAND } from '@/lib/brand'
 
 export const accessUrl = (code: string) => `${location.origin}${import.meta.env.BASE_URL}join/${code}`
 
@@ -10,7 +11,7 @@ export const accessUrl = (code: string) => `${location.origin}${import.meta.env.
 export function AccessShare({ link, name, restaurant, revealPin = false }: { link: AccessLink; name: string; restaurant: string; revealPin?: boolean }) {
   const [showPin, setShowPin] = useState(revealPin)
   const url = accessUrl(link.code)
-  const message = `Hi ${name.split(' ')[0]}, here's your access to ${restaurant} on Skipli Social.\nLink: ${url}\nPIN: ${link.pin}`
+  const message = `Hi ${name.split(' ')[0]}, here's your access to ${restaurant} on ${BRAND.full}.\nLink: ${url}\nPIN: ${link.pin}`
   return (
     <div className="space-y-3">
       <Row label="Access link">

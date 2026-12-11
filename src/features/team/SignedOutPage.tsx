@@ -2,6 +2,7 @@ import { KeyRound } from 'lucide-react'
 import { Link, useLocation } from 'react-router-dom'
 import { loginAvailable } from '@/api/hooks'
 import { Logo } from '@/components/Logo'
+import { BRAND } from '@/lib/brand'
 
 /** Shown when there's no session (real backend): people get in through their access link. */
 export function SignedOutPage() {
@@ -11,7 +12,7 @@ export function SignedOutPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <Logo className="size-7" />
-          <span className="text-lg font-semibold">Skipli Social</span>
+          <span className="text-lg font-semibold">{BRAND.full}</span>
         </div>
         <div className="rounded-2xl border border-line bg-surface p-8 text-center shadow-[var(--shadow-card)]">
           <KeyRound className="mx-auto size-7 text-ink-subtle" />

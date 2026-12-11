@@ -99,7 +99,14 @@ function CampaignCard({ campaign: c, posts, onOpen, onEdit }: { campaign: Campai
   const { published, scheduled, review, pct } = campaignStats(posts)
   const color = CAMPAIGN_COLORS[c.colorIndex % CAMPAIGN_COLORS.length]
   return (
-    <Card className="group flex cursor-pointer flex-col p-5 transition-shadow hover:shadow-pop" onClick={onOpen}>
+    <Card
+      role="link"
+      tabIndex={0}
+      aria-label={`Open campaign ${c.name}`}
+      onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen())}
+      className="group flex cursor-pointer flex-col p-5 transition-shadow hover:shadow-pop focus-visible:ring-3 focus-visible:ring-brand-100 focus-visible:outline-none"
+      onClick={onOpen}
+    >
       <div className="flex items-start gap-3">
         <span className={clsx('mt-1.5 size-2.5 shrink-0 rounded-full', color)} />
         <div className="min-w-0 flex-1">

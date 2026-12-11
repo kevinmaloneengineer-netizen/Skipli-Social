@@ -244,6 +244,16 @@ export interface Post {
   createdAt: ISODate
   updatedAt: ISODate
   activity: ActivityEvent[]
+  /** Where the post came from, when it wasn't written from scratch. */
+  source?: PostSource | null
+}
+
+/** A post started from another tool: a Skipli Content run, or the AI week plan. */
+export interface PostSource {
+  app: 'content' | 'ai_plan'
+  title: string
+  /** Skipli Content run id (app = 'content'). */
+  runId?: string
 }
 
 export interface PostInput {
@@ -254,6 +264,8 @@ export interface PostInput {
   scheduledAt: ISODate | null
   recurrence: Recurrence | null
   campaignId: ID | null
+  /** Only read when the post is created. */
+  source?: PostSource | null
 }
 
 export interface PostQuery {
@@ -287,12 +299,17 @@ export type CampaignInput = Omit<Campaign, 'id' | 'createdAt'>
 // ── Engagement ────────────────────────────────────────────────────────────
 export interface PostComment {
   id: ID
-  postId: ID
+  /** null for a review of the business (Google), which isn't under a post. */
+  postId: ID | null
   accountId: ID
   author: string
   text: string
   at: ISODate
   reply: { text: string; at: ISODate } | null
+  /** 'review' = a Google review of the restaurant (has a star rating). Missing = a comment on a post. */
+  kind?: 'comment' | 'review'
+  /** 1–5 stars, reviews only. */
+  rating?: number
 }
 
 export interface InsightPoint {
@@ -370,6 +387,34 @@ export interface ChatMessage {
   links?: { label: string; to: string }[]
   /** Which AI service wrote the answer (shown only in local development). */
   provider?: string
+}
+
+/** What the owner tells the AI when planning a week of posts. */
+export interface WeekPlanRequest {
+  /** What's happening: new dishes, deals, events. */
+  brief: string
+  /** First day of the plan, yyyy-MM-dd in the restaurant's time zone. */
+  startDate: string
+  /** How many posts to plan over the 7 days (3–7). */
+  count: number
+  platforms: Platform[]
+  voice: Voice
+}
+
+/** One post the AI suggests for the week. */
+export interface PlannedPost {
+  /** yyyy-MM-dd */
+  date: string
+  /** HH:mm, restaurant time */
+  time: string
+  /** Short name for the idea, e.g. "Mango boba launch". */
+  title: string
+  caption: string
+}
+
+/** Ask the AI for reply options to a comment or review. */
+export interface ReplyRequest {
+  commentId: ID
 }
 
 export interface CaptionRequest {

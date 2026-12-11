@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './index'
 import type {
+  WeekPlanRequest,
   ChatMessage,
   CampaignInput,
   CaptionRequest,
@@ -165,6 +166,7 @@ export function usePostActions() {
     retry: useMutation({ mutationFn: (id: ID) => api.posts.retry(id), ...opts }),
     setPaused: useMutation({ mutationFn: ({ id, paused }: { id: ID; paused: boolean }) => api.posts.setPaused(id, paused), ...opts }),
     cancel: useMutation({ mutationFn: (id: ID) => api.posts.cancel(id), ...opts }),
+    reschedule: useMutation({ mutationFn: ({ id, at }: { id: ID; at: string }) => api.posts.reschedule(id, at), ...opts }),
   }
 }
 
@@ -234,13 +236,33 @@ export function useTemplateActions() {
 }
 
 // ── Engagement ────────────────────────────────────────────────────────────
+export const useInbox = () => useQuery({ queryKey: ['inbox'], queryFn: api.comments.inbox })
+
+/** Reply from the Inbox (refreshes the Inbox and the post's own comments). */
+export function useInboxReply() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ commentId, text }: { commentId: ID; text: string }) => api.comments.reply(commentId, text),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['inbox'] })
+      qc.invalidateQueries({ queryKey: ['comments'] })
+    },
+  })
+}
+
+export const useSuggestReplies = () => useMutation({ mutationFn: (commentId: ID) => api.ai.suggestReplies({ commentId }) })
+export const usePlanWeek = () => useMutation({ mutationFn: (request: WeekPlanRequest) => api.ai.planWeek(request) })
+
 export const useComments = (postId: ID) => useQuery({ queryKey: keys.comments(postId), queryFn: () => api.comments.list(postId) })
 
 export function useReplyToComment(postId: ID) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ commentId, text }: { commentId: ID; text: string }) => api.comments.reply(commentId, text),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.comments(postId) }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.comments(postId) })
+      qc.invalidateQueries({ queryKey: ['inbox'] })
+    },
   })
 }
 

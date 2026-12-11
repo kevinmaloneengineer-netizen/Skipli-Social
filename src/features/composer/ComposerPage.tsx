@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { addHours, format, setMinutes, startOfHour } from 'date-fns'
 import { fromLocal, iso, now, zoneLabel, zoned } from '@/lib/zone'
-import { AlertCircle, CalendarClock, CheckCircle2, Eye, FileText, Send, Sparkles, Undo2, Zap } from 'lucide-react'
+import { AlertCircle, CalendarClock, CheckCircle2, Eye, FileText, Lightbulb, Send, Sparkles, Undo2, Zap } from 'lucide-react'
 import { useAccounts, useCampaigns, useMedia, usePost, useSavePost, useSession, useSettings, useTemplates } from '@/api/hooks'
-import type { Platform, PlatformOptions, PostInput, PostMedia, Recurrence, SaveIntent, SocialAccount } from '@/api/types'
+import type { Platform, PlatformOptions, PostInput, PostMedia, PostSource, Recurrence, SaveIntent, SocialAccount } from '@/api/types'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Segmented, Select, Switch } from '@/components/ui/Field'
 import { Card, EmptyState, PageLoader } from '@/components/ui/Misc'
@@ -177,6 +177,19 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
     return d
   }
 
+  // "Turn into post" from Skipli Content: /posts/new?from=content&run=<id>&idea=<n>[&title=…&caption=…]
+  const source = useContentHandoff(postId ? null : params, (draftFromContent) =>
+    setDraft((d) => {
+      const next = { ...d }
+      if (!d.caption.trim() && draftFromContent.caption) next.caption = draftFromContent.caption
+      if (draftFromContent.suggestedAt) {
+        const at = zoned(draftFromContent.suggestedAt)
+        if (at > new Date()) Object.assign(next, { when: 'schedule', date: format(at, 'yyyy-MM-dd'), time: format(at, 'HH:mm') })
+      }
+      return next
+    }),
+  )
+
   // Links from the Library pass ?media=<ids> or ?template=<id>; apply them once their data has loaded.
   const paramMedia = useMediaForParam(postId ? null : params.get('media'))
   const paramTemplate = postId ? undefined : templates.find((t) => t.id === params.get('template'))
@@ -256,6 +269,7 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
     scheduledAt: scheduledAt ? iso(scheduledAt) : null,
     recurrence: draft.repeat !== 'none' && draft.when === 'schedule' ? { frequency: draft.repeat, until: draft.until || null } : null,
     campaignId: draft.campaignId || null,
+    ...(!existing && source ? { source } : {}),
   })
 
   const submit = (intent: SaveIntent) => {
@@ -392,6 +406,14 @@ function Composer({ accounts }: { accounts: SocialAccount[] }) {
       {existing?.status === 'changes_requested' && (
         <div className="mb-5 rounded-xl border border-warning-500/30 bg-warning-50 px-4 py-3 text-[13px] text-warning-700">
           <b>Requested changes:</b> “{[...existing.activity].reverse().find((e) => e.type === 'changes_requested')?.note}” Fix it, then submit again.
+        </div>
+      )}
+      {source?.app === 'content' && (
+        <div className="mb-5 flex items-start gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-[13px] text-brand-800">
+          <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand-600" />
+          <p>
+            <b>From Skipli Content:</b> {source.title}. The caption is filled in; add a photo, pick channels and a time, then post it like any other.
+          </p>
         </div>
       )}
       {!canDirect && !existing && (
@@ -659,4 +681,49 @@ function useMediaForParam(param: string | null): PostMedia[] {
       .filter((m) => !!m)
       .map((m) => ({ assetId: m.id, url: m.url, type: m.type, name: m.name }))
   }, [data, param])
+}
+
+/** What Skipli Content's draft endpoint returns for one idea of a run. */
+interface ContentDraft {
+  caption?: string
+  hashtags?: string[]
+  suggestedAt?: string | null
+  source?: { title?: string }
+}
+
+const CONTENT_URL = (import.meta.env.VITE_CONTENT_URL as string | undefined)?.replace(/\/$/, '')
+
+/**
+ * Reads the "Turn into post" link from Skipli Content. The link may carry the caption and title itself;
+ * when it carries only the run, and VITE_CONTENT_URL is set, the draft is fetched from Content
+ * (that needs Content to allow this site with credentials).
+ */
+function useContentHandoff(params: URLSearchParams | null, apply: (d: { caption: string; suggestedAt?: string | null }) => void): PostSource | null {
+  const from = params?.get('from')
+  const run = params?.get('run')?.slice(0, 80) || undefined
+  const idea = params?.get('idea')
+  const [title, setTitle] = useState(() => params?.get('title')?.slice(0, 120) || '')
+  const fetched = useRef(false)
+
+  useEffect(() => {
+    if (from !== 'content' || !run || !CONTENT_URL || fetched.current || params?.get('caption')) return
+    fetched.current = true
+    const q = idea && /^\d+$/.test(idea) ? `?idea=${idea}` : ''
+    fetch(`${CONTENT_URL}/api/content/runs/${encodeURIComponent(run)}/draft${q}`, { credentials: 'include' })
+      .then((r) => (r.ok ? (r.json() as Promise<ContentDraft>) : null))
+      .then((d) => {
+        if (!d) return
+        const tags = (d.hashtags ?? []).filter((t) => typeof t === 'string').map((t) => (t.startsWith('#') ? t : `#${t}`))
+        const caption = [String(d.caption ?? '').trim(), tags.join(' ')].filter(Boolean).join('\n\n').slice(0, 5000)
+        if (d.source?.title) setTitle(String(d.source.title).slice(0, 120))
+        apply({ caption, suggestedAt: d.suggestedAt })
+      })
+      .catch(() => {
+        /* Content not reachable: the owner still gets an empty composer with the banner. */
+      })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, run, idea])
+
+  if (from !== 'content') return null
+  return { app: 'content', title: title || 'An idea from Skipli Content', ...(run ? { runId: run } : {}) }
 }

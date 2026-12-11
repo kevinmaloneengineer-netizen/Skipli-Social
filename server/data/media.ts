@@ -13,6 +13,8 @@ export async function storeMediaFile(restaurantId: string, dataUrl: string, name
   const m = dataUrl.match(/^data:([\w/+.-]+);base64,(.+)$/s)
   if (!m) throw new ApiError('This file could not be read.', 'invalid')
   const [, contentType, b64] = m
+  // Only photos and videos: anything else (HTML, SVG with scripts, files) is refused.
+  if (!/^(image\/(jpeg|png|webp|gif|heic|heif)|video\/(mp4|quicktime|webm))$/.test(contentType)) throw new ApiError('Only photos (JPG, PNG, WebP, GIF, HEIC) and videos (MP4, MOV, WebM) can be uploaded.', 'invalid')
   const bucketName = process.env.FIREBASE_STORAGE_BUCKET?.trim()
   if (!process.env.FIREBASE_SERVICE_ACCOUNT?.trim() || !bucketName) {
     if (dataUrl.length > INLINE_LIMIT) throw new ApiError('Without file storage set up, files must be under 900 KB.', 'too_large')

@@ -26,7 +26,7 @@ import { nextOccurrence } from '@/domain/recurrence'
 import { zoned } from '@/lib/zone'
 import { createSeed, DB_VERSION, fakeMetrics, seeded, type Db } from './seed'
 import { postTitle } from '@/domain/posts'
-import { writeCaptions } from './ai'
+import { planWeekOffline, suggestRepliesOffline, writeCaptions } from './ai'
 import { logoArt } from './art'
 import { readAsset } from '../files'
 
@@ -538,6 +538,7 @@ export class MockSocialApi implements SocialApi {
           activity: [],
         }
         this.applyInput(post, input)
+        if (input.source) post.source = { app: input.source.app === 'content' ? 'content' : 'ai_plan', title: String(input.source.title ?? '').slice(0, 120), ...(input.source.runId ? { runId: String(input.source.runId).slice(0, 80) } : {}) }
         this.applyIntent(post, intent, true)
         this.db.posts.push(post)
         return post
@@ -640,6 +641,24 @@ export class MockSocialApi implements SocialApi {
         const post = this.ownPost(id)
         if (!['scheduled', 'paused', 'awaiting_approval'].includes(post.status)) throw new ApiError('Only posts that haven’t gone out yet can be cancelled.', 'invalid')
         post.status = 'cancelled'
+        post.updatedAt = nowIso()
+        return post
+      }, true),
+    reschedule: (id, scheduledAt) =>
+      this.run(() => {
+        const post = this.ownPost(id)
+        if (!['draft', 'scheduled', 'paused', 'awaiting_approval', 'changes_requested'].includes(post.status))
+          throw new ApiError('Only posts that haven’t gone out yet can be moved.', 'invalid')
+        const at = parseISO(scheduledAt)
+        if (Number.isNaN(+at)) throw new ApiError('Pick a valid date and time.', 'invalid')
+        if (at < new Date()) throw new ApiError('That time has already passed. Pick a later day.', 'invalid')
+        post.scheduledAt = at.toISOString()
+        // A scheduled post moved by someone who needs approval goes back to the reviewers.
+        if (post.status === 'scheduled' && !canPublishDirectly(this.me, this.db.settings)) {
+          post.status = 'awaiting_approval'
+          post.activity.push(this.event('submitted', 'Moved to a new time'))
+          this.notify('approval_requested', `${this.me.name} moved a post to a new time: "${this.snippet(post)}"`, { postId: post.id })
+        } else post.activity.push(this.event('edited', 'Moved to a new time'))
         post.updatedAt = nowIso()
         return post
       }, true),
@@ -768,11 +787,13 @@ export class MockSocialApi implements SocialApi {
 
   comments: SocialApi['comments'] = {
     list: (postId) => this.run(() => this.db.comments.filter((c) => c.postId === postId).sort((a, b) => a.at.localeCompare(b.at))),
+    inbox: () => this.run(() => [...this.db.comments].sort((a, b) => b.at.localeCompare(a.at))),
     reply: (commentId, text) =>
       this.run(() => {
         const c = this.db.comments.find((x) => x.id === commentId)
         if (!c) throw new ApiError('Comment not found', 'not_found')
         if (!text.trim()) throw new ApiError('Write a reply first.', 'invalid')
+        if (text.trim().length > 4000) throw new ApiError('Replies can be up to 4,000 characters.', 'invalid')
         c.reply = { text: text.trim(), at: nowIso() }
         return c
       }, true),
@@ -872,6 +893,16 @@ export class MockSocialApi implements SocialApi {
       // The one action the demo agent can take for real: save a draft post.
       if (/\b(create|make|save|start|add)\b.*\bdraft\b/i.test(text)) return this.agentDraft(text)
       return answerChat(text, this.db)
+    },
+    planWeek: async (req) => {
+      await wait(900)
+      return planWeekOffline(req)
+    },
+    suggestReplies: async ({ commentId }) => {
+      await wait(600)
+      const c = this.db.comments.find((x) => x.id === commentId)
+      if (!c) throw new ApiError('Comment not found', 'not_found')
+      return suggestRepliesOffline(c)
     },
   }
 

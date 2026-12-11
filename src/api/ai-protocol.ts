@@ -4,7 +4,7 @@
  * so switching providers mid-conversation keeps working.
  * Pure data only — no DOM or Node imports.
  */
-import type { CaptionRequest, PostStatus } from './types'
+import type { CaptionRequest, PlannedPost, Platform, PostStatus, WeekPlanRequest } from './types'
 
 export type AiProvider = 'gemini' | 'groq'
 
@@ -35,6 +35,25 @@ export interface CaptionsBody {
 }
 export interface CaptionsResult {
   captions: string[]
+  provider: AiProvider
+}
+
+export interface PlanBody {
+  request: WeekPlanRequest
+  context: AiContext
+}
+export interface PlanResult {
+  posts: PlannedPost[]
+  provider: AiProvider
+}
+
+/** The comment or review to answer (the browser sends its text; the server never trusts ids alone). */
+export interface RepliesBody {
+  comment: { author: string; text: string; kind: 'comment' | 'review'; rating?: number; platform: Platform }
+  context: AiContext
+}
+export interface RepliesResult {
+  replies: string[]
   provider: AiProvider
 }
 

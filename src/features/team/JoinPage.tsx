@@ -7,6 +7,7 @@ import { Spinner } from '@/components/ui/Misc'
 import { errorMessage } from '@/components/ui/Toast'
 import { Logo } from '@/components/Logo'
 import { ROLE_INFO } from './TeamSection'
+import { BRAND } from '@/lib/brand'
 
 /** Public page a team member lands on from their access link: type the PIN, get in. */
 export function JoinPage() {
@@ -36,7 +37,7 @@ export function JoinPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <Logo className="size-7" />
-          <span className="text-lg font-semibold">Skipli Social</span>
+          <span className="text-lg font-semibold">{BRAND.full}</span>
         </div>
         <div className="rounded-2xl border border-line bg-surface p-8 shadow-[var(--shadow-card)]">
           {invite.isLoading ? (

@@ -19,6 +19,9 @@ import type {
   PostComment,
   PostInput,
   PostQuery,
+  PlannedPost,
+  ReplyRequest,
+  WeekPlanRequest,
   SaveIntent,
   Session,
   Settings,
@@ -95,6 +98,8 @@ export interface SocialApi {
     retry(id: ID): Promise<Post>
     setPaused(id: ID, paused: boolean): Promise<Post>
     cancel(id: ID): Promise<Post>
+    /** Moves a post that hasn't gone out to another date/time (calendar drag and drop). */
+    reschedule(id: ID, scheduledAt: string): Promise<Post>
   }
 
   campaigns: {
@@ -127,6 +132,8 @@ export interface SocialApi {
 
   comments: {
     list(postId: ID): Promise<PostComment[]>
+    /** Every comment and review across channels, newest first (the Inbox). */
+    inbox(): Promise<PostComment[]>
     reply(commentId: ID, text: string): Promise<PostComment>
   }
 
@@ -150,6 +157,10 @@ export interface SocialApi {
     generateCaptions(request: CaptionRequest): Promise<string[]>
     /** Answers the latest user message in a chat with the assistant. */
     chat(history: ChatMessage[]): Promise<ChatMessage>
+    /** Suggests a week of posts (dates, times, captions) from a short brief. */
+    planWeek(request: WeekPlanRequest): Promise<PlannedPost[]>
+    /** A few reply options for a comment or review. */
+    suggestReplies(request: ReplyRequest): Promise<string[]>
   }
 }
 

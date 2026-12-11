@@ -5,6 +5,8 @@ import { ConfirmProvider } from '@/components/ui/Confirm'
 import { AppLayout } from './AppLayout'
 import { OverviewPage } from '@/features/overview/OverviewPage'
 import { CalendarPage } from '@/features/calendar/CalendarPage'
+import { PlanWeekPage } from '@/features/calendar/PlanWeekPage'
+import { InboxPage } from '@/features/inbox/InboxPage'
 import { PostsPage } from '@/features/posts/PostsPage'
 import { PostDetailPage } from '@/features/posts/PostDetailPage'
 import { ComposerPage } from '@/features/composer/ComposerPage'
@@ -45,11 +47,13 @@ const router = createBrowserRouter(
         { path: 'overview', element: <OverviewPage /> },
         { path: 'agent', element: <AgentPage /> },
         { path: 'calendar', element: <CalendarPage /> },
+        { path: 'calendar/plan', element: <PlanWeekPage /> },
         { path: 'posts', element: <PostsPage /> },
         { path: 'posts/new', element: <ComposerPage /> },
         { path: 'posts/:postId', element: <PostDetailPage /> },
         { path: 'posts/:postId/edit', element: <ComposerPage /> },
         { path: 'approvals', element: <ApprovalsPage /> },
+        { path: 'inbox', element: <InboxPage /> },
         { path: 'campaigns', element: <CampaignsPage /> },
         { path: 'campaigns/:campaignId', element: <CampaignDetailPage /> },
         { path: 'library', element: <LibraryPage /> },

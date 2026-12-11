@@ -14,6 +14,7 @@ import {
   FolderKanban,
   Globe,
   Images,
+  Inbox,
   LayoutDashboard,
   Menu,
   PanelLeftClose,
@@ -25,7 +26,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
-import { useAccounts, useNotifications, usePosts, useSession, useSettings, useSignOut, useSwitchUser, useUsers } from '@/api/hooks'
+import { useAccounts, useInbox, useNotifications, usePosts, useSession, useSettings, useSignOut, useSwitchUser, useUsers } from '@/api/hooks'
 import { API_MODE } from '@/api'
 import { Button, IconButton } from '@/components/ui/Button'
 import { Avatar, PageLoader } from '@/components/ui/Misc'
@@ -37,6 +38,8 @@ import { NotificationsPanel } from '@/features/notifications/NotificationsPanel'
 import { AssistantWidget } from '@/features/assistant/AssistantWidget'
 import { ChatProvider } from '@/features/assistant/ChatProvider'
 import { setZone } from '@/lib/zone'
+import { BRAND } from '@/lib/brand'
+import { VIRRAL_APPS } from '@/virral/module'
 
 interface NavItem {
   to: string
@@ -114,9 +117,9 @@ export function AppLayout() {
 
 function Brand() {
   return (
-    <Link to="/overview" className="flex items-center gap-2" aria-label="Skipli Social home">
+    <Link to="/overview" className="flex items-center gap-2" aria-label={`${BRAND.full} home`}>
       <Logo className="size-7" />
-      <span className="text-[15px] font-semibold tracking-tight">Skipli Social</span>
+      <span className="text-[15px] font-semibold tracking-tight">{BRAND.full}</span>
     </Link>
   )
 }
@@ -127,6 +130,8 @@ function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; onToggl
   const { data: review = [] } = usePosts({ statuses: ['awaiting_approval'] })
   const { data: session } = useSession()
   const { data: settings } = useSettings()
+  const { data: inbox = [] } = useInbox()
+  const unanswered = inbox.filter((c) => !c.reply).length
   const expired = accounts.filter((a) => a.status === 'expired').length
   const reviewer = session && settings ? isReviewer(session.user, settings) : false
   const myReview = reviewer ? review.length : review.filter((p) => p.createdBy === session?.user.id).length
@@ -139,6 +144,7 @@ function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; onToggl
         { to: '/calendar', label: 'Calendar', icon: CalendarDays },
         { to: '/posts', label: 'Posts', icon: FileText },
         { to: '/approvals', label: 'Approvals', icon: ClipboardCheck, badge: myReview, tone: 'brand' },
+        { to: '/inbox', label: 'Inbox', icon: Inbox, badge: unanswered, tone: 'brand' },
         { to: '/campaigns', label: 'Campaigns', icon: FolderKanban },
       ],
     },
@@ -162,7 +168,7 @@ function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; onToggl
     <div className="flex h-full flex-col">
       {collapsed ? (
         <div className="flex flex-col items-center gap-2 pt-3 pb-3">
-          <Link to="/overview" aria-label="Skipli Social home" title="Skipli Social">
+          <Link to="/overview" aria-label={`${BRAND.full} home`} title={BRAND.full}>
             <Logo className="size-8" />
           </Link>
           <IconButton label="Expand sidebar" onClick={onToggle}>
@@ -251,13 +257,10 @@ function Sidebar({ collapsed = false, onToggle }: { collapsed?: boolean; onToggl
   )
 }
 
-/** Room for the shared Skipli dashboard: switch between Social, Content and Website. */
+/** Room for the shared dashboard: switch between Social, Content and Website. */
 function AppSwitcher() {
-  const apps = [
-    { name: 'Skipli Social', icon: Share2, current: true },
-    { name: 'Skipli Content', icon: PenSquare, current: false },
-    { name: 'Skipli Website', icon: Globe, current: false },
-  ]
+  const icons = { social: Share2, content: PenSquare, website: Globe }
+  const apps = VIRRAL_APPS.map((a) => ({ ...a, icon: icons[a.id], current: a.id === 'social' }))
   return (
     <Popover
       className="w-60"
@@ -265,13 +268,13 @@ function AppSwitcher() {
         <button onClick={toggle} className="-ml-1 flex items-center gap-2.5 rounded-lg py-1 pr-2 pl-1 hover:bg-sunken" aria-label="Switch app">
           <Logo className="size-7" />
           <span className="text-left">
-            <span className="block text-[15px] leading-tight font-semibold tracking-tight">Skipli Social</span>
+            <span className="block text-[15px] leading-tight font-semibold tracking-tight">{BRAND.full}</span>
           </span>
           <ChevronsUpDown className="size-4 text-ink-subtle" />
         </button>
       )}
     >
-      <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">Skipli apps</div>
+      <div className="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-ink-subtle uppercase">{BRAND.product} apps</div>
       {apps.map((a) => (
         <div key={a.name} className={clsx('flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm', a.current ? 'bg-sunken font-medium' : 'text-ink-subtle')}>
           <a.icon className="size-4" />
